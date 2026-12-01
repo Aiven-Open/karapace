@@ -76,7 +76,7 @@ Repository = "https://github.com/Aiven-Open/karapace/"
 Issues = "https://github.com/Aiven-Open/karapace/issues"
 
 [project.optional-dependencies]
-sentry-sdk = ["sentry-sdk>=1.6.0"]
+sentry-sdk = ["sentry-sdk>=2.0.0"]
 systemd-logging = ["systemd-python"]
 ujson = ["ujson"]
 dev = [
