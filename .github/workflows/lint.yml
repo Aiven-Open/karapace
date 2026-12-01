@@ -23,7 +23,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         cache: pip
-        python-version: '3.12'
+        python-version: '3.13'
     - name: Install libsnappy-dev
       run: sudo apt install libsnappy-dev
     - run: pip install pre-commit
@@ -43,7 +43,7 @@ jobs:
 
     - uses: actions/setup-python@v5
       with:
-        python-version: '3.12'
+        python-version: '3.13'
 
     - name: Resolve Karapace version
       run: echo KARAPACE_VERSION="$(git describe --tags | cut -d '-' -f -2 | sed 's/-/.dev/g')" >> $GITHUB_ENV
@@ -54,7 +54,7 @@ jobs:
     - name: Run mypy
       run: make type-check-mypy-in-docker
       env:
-        PYTHON_VERSION: 3.12
+        PYTHON_VERSION: 3.13
         KARAPACE_VERSION: ${{ env.KARAPACE_VERSION }}
         RUNNER_UID: ${{ env.RUNNER_UID }}
         RUNNER_GID: ${{ env.RUNNER_GID }}

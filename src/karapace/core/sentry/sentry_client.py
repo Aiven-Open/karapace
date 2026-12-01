@@ -54,9 +54,9 @@ class SentryClient(SentryClientAPI):
         tags: Mapping[str, str] | None = None,
     ) -> None:
         scope_args = {"tags": {"where": where, **(tags or {})}}
-        sentry_sdk.Hub.current.capture_exception(error=error, scope=None, **scope_args)
+        sentry_sdk.capture_exception(error=error, scope=None, **scope_args)
 
     def close(self) -> None:
-        client = sentry_sdk.Hub.current.client
-        if client is not None:
+        client = sentry_sdk.get_client()
+        if client.is_active():
             client.close(timeout=2.0)

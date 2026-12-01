@@ -4,7 +4,7 @@ title: Install Karapace
 
 # Install Karapace
 
-Karapace requires **Python 3.12+**.
+Karapace requires **Python 3.13+**.
 
 ## Using Docker
 

@@ -39,7 +39,7 @@ cp .env.example .env
 
 Edit `.env` to customize:
 
-- `PYTHON_VERSION` - Python version for Docker builds (default: 3.12)
+- `PYTHON_VERSION` - Python version for Docker builds (default: 3.13)
 - `KARAPACE_VERSION` - Karapace version (default: 5.0.3)
 - `DOCKER_COMPOSE` - Docker compose command (default: docker-compose)
 - `RUNNER_UID` / `RUNNER_GID` - Container user IDs (check .env.example on how to get)

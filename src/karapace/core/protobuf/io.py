@@ -36,7 +36,7 @@ import sys
 # "fork" must be avoided because the REST proxy is multi-threaded: librdkafka, the asyncio executor and the Go
 # runtime of protopace all run threads. The child inherits only the forking thread, and a lock held by another
 # thread at fork time (logging, malloc, ...) is never released in the child, which can then deadlock. The Go
-# runtime does not support fork without exec at all. Python 3.12+ warns about forking a multi-threaded process.
+# runtime does not support fork without exec at all. Python warns about forking a multi-threaded process.
 # See https://docs.python.org/3/library/multiprocessing.html#contexts-and-start-methods
 # The forkserver listens on a Unix socket in Python's temporary directory, which must be writable (see the
 # troubleshooting page of the documentation).
