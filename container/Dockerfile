@@ -1,4 +1,4 @@
-ARG PYTHON_VERSION=3.12
+ARG PYTHON_VERSION=3.13
 
 FROM python:${PYTHON_VERSION}-bookworm AS builder
 ARG KARAPACE_VERSION
@@ -58,7 +58,7 @@ ENV CAROOT=/opt/karapace/certs/ca
 
 # Setup files and directories.
 RUN mkdir -p /opt/karapace /opt/karapace/runtime /var/log/karapace /opt/karapace/coverage $CAROOT \
-&& touch /opt/karapace/coverage/.coverage.3.12 /opt/karapace/coverage/.coverage.3.13 /opt/karapace/coverage/.coverage.3.14 /opt/karapace/coverage/.coverage.3.15 \
+&& touch /opt/karapace/coverage/.coverage.3.13 /opt/karapace/coverage/.coverage.3.14 /opt/karapace/coverage/.coverage.3.15 \
 && chown --recursive "$RUNNER_UID:$RUNNER_GID" /opt/karapace /opt/karapace/coverage /var/log/karapace
 
 # Install Java via openjdk-11
