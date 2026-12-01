@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_6d469344e1196e3d_known_dependency_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-01 09:02 +0000
+            created at 2026-12-01 14:06 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -120,7 +120,7 @@
     <p class="pln"><span class="n"><a id="t36" href="#t36">36</a></span><span class="t"><span class="com"># &quot;fork&quot; must be avoided because the REST proxy is multi-threaded: librdkafka, the asyncio executor and the Go</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t37" href="#t37">37</a></span><span class="t"><span class="com"># runtime of protopace all run threads. The child inherits only the forking thread, and a lock held by another</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t38" href="#t38">38</a></span><span class="t"><span class="com"># thread at fork time (logging, malloc, ...) is never released in the child, which can then deadlock. The Go</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t39" href="#t39">39</a></span><span class="t"><span class="com"># runtime does not support fork without exec at all. Python 3.12+ warns about forking a multi-threaded process.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t39" href="#t39">39</a></span><span class="t"><span class="com"># runtime does not support fork without exec at all. Python warns about forking a multi-threaded process.</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t40" href="#t40">40</a></span><span class="t"><span class="com"># See https://docs.python.org/3/library/multiprocessing.html#contexts-and-start-methods</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t41" href="#t41">41</a></span><span class="t"><span class="com"># The forkserver listens on a Unix socket in Python&#x27;s temporary directory, which must be writable (see the</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t42" href="#t42">42</a></span><span class="t"><span class="com"># troubleshooting page of the documentation).</span>&nbsp;</span><span class="r"></span></p>
@@ -463,7 +463,7 @@
             <a class="nav" href="z_6d469344e1196e3d_known_dependency_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-01 09:02 +0000
+            created at 2026-12-01 14:06 +0000
         </p>
     </div>
 </footer>
