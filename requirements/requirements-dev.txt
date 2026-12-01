@@ -45,7 +45,7 @@ blinker==1.9.0
     # via flask
 brotli==1.2.1
     # via geventhttpclient
-cachetools==7.2.6
+cachetools==8.0.3
     # via karapace (/karapace/pyproject.toml)
 certifi==2026.10.23
     # via
