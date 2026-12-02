@@ -9,6 +9,7 @@ Confluent
 Confluent's
 Docusaurus
 Docker
+Entra
 FastAPI
 JSON
 Json
