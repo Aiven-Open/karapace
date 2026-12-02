@@ -87,7 +87,9 @@ class OIDCTokenValidator:
             )
 
             # Booleans only, not config values (CodeQL: clear-text logging).
-            log.info("OIDC Authorization enabled: %s acl_source: %s", self.authorization_enabled, self.uses_acl_authorization)
+            log.info(
+                "OIDC Authorization enabled: %s acl_source: %s", self.authorization_enabled, self.uses_acl_authorization
+            )
             if not self.authorization_enabled:
                 log.warning("OIDC: authorization is disabled — every authenticated token gets full access.")
             elif self.uses_acl_authorization:
