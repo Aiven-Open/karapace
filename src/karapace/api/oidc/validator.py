@@ -86,13 +86,12 @@ class OIDCTokenValidator:
                 ssl_context=ssl._create_unverified_context() if self.allow_insecure_jwks else None,
             )
 
-            log.info(
-                "OIDC Authorization enabled: %s source: %s", self.authorization_enabled, self.authorization_source.value
-            )
+            # Booleans only, not config values (CodeQL: clear-text logging).
+            log.info("OIDC Authorization enabled: %s acl_source: %s", self.authorization_enabled, self.uses_acl_authorization)
             if not self.authorization_enabled:
                 log.warning("OIDC: authorization is disabled — every authenticated token gets full access.")
             elif self.uses_acl_authorization:
-                log.info("OIDC Authorization uses authfile ACLs keyed by claim %r; token roles are ignored.", self.claim_name)
+                log.info("OIDC Authorization uses authfile ACLs; token roles are ignored.")
             else:
                 if self.sasl_oauthbearer_roles_claim_path is None:
                     raise ValueError("OIDC config error: roles_claim_path is required when authorization is enabled.")
