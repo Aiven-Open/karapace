@@ -48,6 +48,7 @@ class DummyConfig:
     sasl_oauthbearer_leeway_seconds: int = 30
     sasl_oauthbearer_require_access_token_typ: bool = False
     sasl_oauthbearer_allow_insecure_jwks = False
+    sasl_oauthbearer_authorization_source: str = "token_roles"
 
 
 valid_configs = [
@@ -530,6 +531,7 @@ def test_middleware_real_authorize_denial_body_matches_misconfig(monkeypatch):
     # Misconfig branch: roles_claim_path is None at authorize time -> same 403 body.
     ns = SimpleNamespace(
         authorization_enabled=True,
+        uses_acl_authorization=False,
         sasl_oauthbearer_method_roles={"GET": ["reader"], "POST": ["w"], "PUT": ["w"], "DELETE": ["w"]},
         sasl_oauthbearer_roles_claim_path=None,
         get_roles_from_claim_path=OIDCTokenValidator.get_roles_from_claim_path,
@@ -970,6 +972,7 @@ def test_authorize_request_silently_denies_when_method_unmapped():
     """
     ns = SimpleNamespace(
         authorization_enabled=True,
+        uses_acl_authorization=False,
         sasl_oauthbearer_method_roles={"GET": ["r"], "PUT": ["w"], "DELETE": ["w"]},
         sasl_oauthbearer_roles_claim_path="resource_access.karapace-client.roles",
         client_id="karapace-client",

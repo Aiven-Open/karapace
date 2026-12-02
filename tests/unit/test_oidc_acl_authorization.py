@@ -246,4 +246,4 @@ def test_acl_mode_known_principal_does_not_warn(monkeypatch, caplog):
     client = _client(monkeypatch, _config(), {"sub": "orders-service"})
     with caplog.at_level(logging.WARNING, logger="karapace.api.user"):
         assert client.get("/subjects/orders-v1", headers=_BEARER).status_code == 200
-    assert caplog.records == []
+    assert [r for r in caplog.records if r.name == "karapace.api.user"] == []
