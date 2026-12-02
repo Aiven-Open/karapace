@@ -37,6 +37,12 @@ After validation, **only the configured subject claim** (`claim_name`, default `
 - Mismatch **or any misconfig** ⇒ **403 with the same body** as a real role mismatch. This is intentional — an attacker with a valid token must not be able to distinguish "bad config" from "missing role" by the response.
 - Required config when authz is on: `sasl_oauthbearer_roles_claim_path`. Missing it ⇒ `ValueError` at startup (fail-closed).
 
+## Authorization (ACL) — `sasl_oauthbearer_authorization_source=acl`
+
+- Token roles are ignored; `authorize_request` returns `True`. The middleware sets `request.state.oidc_acl_authorization`.
+- `get_current_user` returns a plain `User(username=<sub claim>)` (not `externally_authenticated`), so the per-route `check_authorization` calls evaluate the authfile `permissions`. Missing/non-string claim ⇒ `None` ⇒ denied.
+- Config fails closed unless authz is enabled, `registry_authfile` is set and `sasl_oauthbearer_sub_claim_name` is non-empty.
+
 ## Error response shape
 
 Match the existing patterns:

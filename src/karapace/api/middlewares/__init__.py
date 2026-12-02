@@ -58,6 +58,8 @@ def _authenticate_and_authorize(request: Request, config: Config, oidc_validator
         request.state.user = payload.get(oidc_validator.claim_name) if oidc_validator.claim_name else None
         # Marks the request as OIDC-authenticated so the basic-auth dependency is skipped.
         request.state.oidc_authenticated = True
+        # ACL mode: routes check request.state.user against the authfile permissions.
+        request.state.oidc_acl_authorization = oidc_validator.uses_acl_authorization
         log.debug("Authenticated")
 
         if config.sasl_oauthbearer_authorization_enabled:

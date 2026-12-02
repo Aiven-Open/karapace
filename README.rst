@@ -151,6 +151,17 @@ Note: ``sasl_oauthbearer_authorization_enabled=true`` requires
 authorization without explicitly enabling authentication will auto-enable authentication and
 log a deprecation warning — set both flags explicitly.
 
+To authorize OIDC requests with the authfile ACLs instead of token roles ::
+
+   sasl_oauthbearer_authorization_enabled: bool = True
+   sasl_oauthbearer_authorization_source: str = "acl"  # default: "token_roles"
+   registry_authfile: str = "/path/to/authfile.json"
+
+In ``acl`` mode the value of ``sasl_oauthbearer_sub_claim_name`` is used as the ``username`` in
+the authfile ``permissions``; token roles are ignored and an identity with no matching entry is
+denied. OIDC identities need no ``users`` entry. Basic-auth users in the authfile keep working.
+Use the same claim the Kafka brokers use as the principal so ACLs line up across both.
+
 There is a detailed section about OAuth2 authorization for karapace below.
 
 Start Karapace rest proxy. This shout start karapace on http://localhost:8082 ::

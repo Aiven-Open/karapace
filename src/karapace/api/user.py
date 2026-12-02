@@ -18,9 +18,13 @@ async def get_current_user(
     credentials: Annotated[HTTPBasicCredentials, Depends(HTTPBasic(auto_error=False))],
     authorizer: AuthenticatorAndAuthorizer = Depends(Provide[AuthContainer.authorizer]),
 ) -> User | None:
-    # The OIDC middleware already authenticated a Bearer request; skip basic auth and bypass ACL.
+    # The OIDC middleware already authenticated a Bearer request; skip basic auth.
     if getattr(request.state, "oidc_authenticated", False):
-        return User.externally_authenticated(getattr(request.state, "user", None) or "")
+        principal = getattr(request.state, "user", None)
+        if getattr(request.state, "oidc_acl_authorization", False):
+            # ACL mode: the token identity is checked against authfile permissions; None denies everything.
+            return User(username=principal) if isinstance(principal, str) and principal else None
+        return User.externally_authenticated(principal or "")
     if authorizer.MUST_AUTHENTICATE and not credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
