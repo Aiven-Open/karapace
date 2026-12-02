@@ -261,6 +261,12 @@ class Config(BaseSettings):
             return -1
         return v
 
+    @field_validator("sasl_oauthbearer_authorization_source", mode="before")
+    def normalize_oidc_authorization_source(cls, v):
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
     @model_validator(mode="after")
     def _enforce_authn_when_authz_enabled(self) -> Config:
         # Backwards-compat: prior to splitting authN/authZ, sasl_oauthbearer_authorization_enabled was the

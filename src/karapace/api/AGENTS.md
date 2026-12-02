@@ -42,6 +42,7 @@ After validation, **only the configured subject claim** (`claim_name`, default `
 - Token roles are ignored; `authorize_request` returns `True`. The middleware sets `request.state.oidc_acl_authorization`.
 - `get_current_user` returns a plain `User(username=<sub claim>)` (not `externally_authenticated`), so the per-route `check_authorization` calls evaluate the authfile `permissions`. Missing/non-string claim ⇒ `None` ⇒ denied.
 - Config fails closed unless authz is enabled, `registry_authfile` is set and `sasl_oauthbearer_sub_claim_name` is non-empty.
+- OIDC and basic-auth names share one namespace (same as Kafka OAUTHBEARER); documented, not enforced. The claim must not be user-chosen.
 
 ## Error response shape
 

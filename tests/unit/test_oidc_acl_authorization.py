@@ -7,6 +7,7 @@ See LICENSE for details
 
 from __future__ import annotations
 
+import logging
 import re
 from unittest.mock import MagicMock
 
@@ -62,6 +63,13 @@ def test_default_source_is_token_roles():
 
 def test_acl_source_accepted_when_fully_configured():
     assert _config().sasl_oauthbearer_authorization_source == OIDCAuthorizationSource.ACL
+
+
+@pytest.mark.parametrize("value", ["ACL", " Acl ", OIDCAuthorizationSource.ACL])
+def test_acl_source_is_case_insensitive(value):
+    assert _config(sasl_oauthbearer_authorization_source=value).sasl_oauthbearer_authorization_source == (
+        OIDCAuthorizationSource.ACL
+    )
 
 
 def test_unknown_source_rejected():
@@ -218,3 +226,24 @@ async def test_get_current_user_acl_mode_returns_plain_user():
     user = await get_current_user(request, None, authorizer=_ACL)
     assert user == User(username="orders-service")
     assert user.authenticated_externally is False
+
+
+def test_acl_mode_logs_principal_without_permissions(monkeypatch, caplog):
+    client = _client(monkeypatch, _config(), {"sub": "5f1c-uuid"})
+    with caplog.at_level(logging.WARNING, logger="karapace.api.user"):
+        assert client.get("/subjects/orders-v1", headers=_BEARER).status_code == 403
+    assert "'5f1c-uuid' has no authfile permissions" in caplog.text
+
+
+def test_acl_mode_logs_missing_identity_claim(monkeypatch, caplog):
+    client = _client(monkeypatch, _config(), {"sub": None})
+    with caplog.at_level(logging.WARNING, logger="karapace.api.user"):
+        assert client.get("/subjects/orders-v1", headers=_BEARER).status_code == 403
+    assert "no usable identity claim" in caplog.text
+
+
+def test_acl_mode_known_principal_does_not_warn(monkeypatch, caplog):
+    client = _client(monkeypatch, _config(), {"sub": "orders-service"})
+    with caplog.at_level(logging.WARNING, logger="karapace.api.user"):
+        assert client.get("/subjects/orders-v1", headers=_BEARER).status_code == 200
+    assert caplog.records == []

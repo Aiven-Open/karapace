@@ -162,6 +162,12 @@ the authfile ``permissions``; token roles are ignored and an identity with no ma
 denied. OIDC identities need no ``users`` entry. Basic-auth users in the authfile keep working.
 Use the same claim the Kafka brokers use as the principal so ACLs line up across both.
 
+OIDC identities and basic-auth users share one namespace: a token whose claim equals an
+authfile username (including internal users) gets that user's permissions. Only use a claim
+whose value users cannot choose themselves; avoid ``email`` or ``preferred_username`` on an
+identity provider that allows self-registration or profile edits.
+``sasl_oauthbearer_authorization_source`` is case-insensitive.
+
 There is a detailed section about OAuth2 authorization for karapace below.
 
 Start Karapace rest proxy. This shout start karapace on http://localhost:8082 ::
