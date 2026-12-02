@@ -86,10 +86,7 @@ class OIDCTokenValidator:
                 ssl_context=ssl._create_unverified_context() if self.allow_insecure_jwks else None,
             )
 
-            # Booleans only, not config values (CodeQL: clear-text logging).
-            log.info(
-                "OIDC Authorization enabled: %s acl_source: %s", self.authorization_enabled, self.uses_acl_authorization
-            )
+            log.info("OIDC Authorization enabled: %s", self.authorization_enabled)
             if not self.authorization_enabled:
                 log.warning("OIDC: authorization is disabled — every authenticated token gets full access.")
             elif self.uses_acl_authorization:
