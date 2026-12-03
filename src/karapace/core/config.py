@@ -283,7 +283,7 @@ class Config(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_oidc_acl_authorization(self) -> Config:
-        # Fail closed: a half-configured ACL mode would otherwise grant full access.
+        # Only ACL mode needs these; a misconfigured ACL mode would otherwise allow every token.
         if self.sasl_oauthbearer_authorization_source != OIDCAuthorizationSource.ACL:
             return self
         if not self.sasl_oauthbearer_authorization_enabled:
