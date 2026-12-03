@@ -11,7 +11,7 @@ import logging
 from fastapi import FastAPI, HTTPException
 from jwt import ExpiredSignatureError, PyJWKClient, InvalidTokenError
 from karapace.core.auth import AuthenticationError
-from karapace.core.config import Config
+from karapace.core.config import Config, OIDCAuthorizationSource
 
 
 class TokenExpiredError(AuthenticationError):
@@ -38,6 +38,7 @@ class OIDCTokenValidator:
         self.claim_name = config.sasl_oauthbearer_sub_claim_name
         self.authentication_enabled = config.sasl_oauthbearer_authentication_enabled
         self.authorization_enabled = config.sasl_oauthbearer_authorization_enabled
+        self.authorization_source = OIDCAuthorizationSource(config.sasl_oauthbearer_authorization_source)
         self.sasl_oauthbearer_method_roles: dict[str, list[str]] = config.sasl_oauthbearer_method_roles
         self.sasl_oauthbearer_roles_claim_path = config.sasl_oauthbearer_roles_claim_path
         self.leeway_seconds = config.sasl_oauthbearer_leeway_seconds
@@ -86,7 +87,11 @@ class OIDCTokenValidator:
             )
 
             log.info("OIDC Authorization enabled: %s", self.authorization_enabled)
-            if self.authorization_enabled:
+            if not self.authorization_enabled:
+                log.warning("OIDC: authorization is disabled — every authenticated token gets full access.")
+            elif self.uses_acl_authorization:
+                log.info("OIDC Authorization uses authfile ACLs; token roles are ignored.")
+            else:
                 if self.sasl_oauthbearer_roles_claim_path is None:
                     raise ValueError("OIDC config error: roles_claim_path is required when authorization is enabled.")
 
@@ -108,6 +113,10 @@ class OIDCTokenValidator:
                     "authentication or authorization is enabled."
                 )
             self._jwks_client = None
+
+    @property
+    def uses_acl_authorization(self) -> bool:
+        return self.authorization_enabled and self.authorization_source == OIDCAuthorizationSource.ACL
 
     def validate_jwt(self, token: str) -> dict:
         if not self._jwks_client:
@@ -169,7 +178,8 @@ class OIDCTokenValidator:
         )
 
     def authorize_request(self, payload: dict, request_method: str) -> bool:
-        if not self.authorization_enabled:
+        # ACL mode is enforced per route against the authfile, not here.
+        if not self.authorization_enabled or self.uses_acl_authorization:
             return True
 
         request_method = request_method.upper()

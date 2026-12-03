@@ -61,14 +61,14 @@ start.
 
 ## TLS / security
 
-| Parameter                                                          | Default     | Description                                                                                    |
-| ------------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------- |
-| `security_protocol`                                                | `PLAINTEXT` | Kafka security protocol: `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT`, or `SASL_SSL`.                  |
-| `sasl_mechanism`                                                   | `None`      | SASL mechanism (`PLAIN`, `SCRAM-SHA-512`, `OAUTHBEARER`).                                      |
-| `ssl_cafile` / `ssl_certfile` / `ssl_keyfile`                      | `None`      | SSL CA / cert / key used when `security_protocol` is `SSL`.                                    |
-| `server_tls_cafile` / `server_tls_certfile` / `server_tls_keyfile` | `None`      | TLS files for the Karapace server in HTTPS mode.                                               |
-| `server_tls_client_auth`                                           | `none`      | Client certificate requirement: `none`, `optional`, or `required`.                             |
-| `registry_authfile`                                                | `None`      | Users and access-control rules for HTTP basic auth. See [Authentication](./authentication.md). |
+| Parameter                                                          | Default     | Description                                                                                                                                                    |
+| ------------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `security_protocol`                                                | `PLAINTEXT` | Kafka security protocol: `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT`, or `SASL_SSL`.                                                                                  |
+| `sasl_mechanism`                                                   | `None`      | SASL mechanism (`PLAIN`, `SCRAM-SHA-512`, `OAUTHBEARER`).                                                                                                      |
+| `ssl_cafile` / `ssl_certfile` / `ssl_keyfile`                      | `None`      | SSL CA / cert / key used when `security_protocol` is `SSL`.                                                                                                    |
+| `server_tls_cafile` / `server_tls_certfile` / `server_tls_keyfile` | `None`      | TLS files for the Karapace server in HTTPS mode.                                                                                                               |
+| `server_tls_client_auth`                                           | `none`      | Client certificate requirement: `none`, `optional`, or `required`.                                                                                             |
+| `registry_authfile`                                                | `None`      | Users and access-control rules for HTTP basic auth, and for OIDC with `sasl_oauthbearer_authorization_source: acl`. See [Authentication](./authentication.md). |
 
 ## Protobuf
 

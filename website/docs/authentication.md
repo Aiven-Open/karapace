@@ -137,6 +137,53 @@ enabling authentication auto-enables it and logs a deprecation warning — set b
 explicitly.
 :::
 
+### Authorization with the authorization file (ACL)
+
+Instead of token roles, OIDC requests can be authorized by the `permissions` in the
+[authorization file](#example-authorization-file). The identity provider then only
+authenticates; permissions are managed in one place, the same way as for basic auth.
+
+```yaml
+sasl_oauthbearer_authentication_enabled: true
+sasl_oauthbearer_authorization_enabled: true
+sasl_oauthbearer_authorization_source: acl # default: token_roles
+sasl_oauthbearer_sub_claim_name: sub
+registry_authfile: /path/to/authfile.json
+```
+
+The value of the `sasl_oauthbearer_sub_claim_name` claim is used as the `username` in the
+`permissions` entries. Token roles are ignored, and an identity with no matching entry is
+denied. OIDC identities need no `users` entry:
+
+```json
+{
+  "users": [],
+  "permissions": [
+    {
+      "username": "orders-service",
+      "operation": "Write",
+      "resource": "Subject:orders-.*"
+    }
+  ]
+}
+```
+
+- Startup fails if `sasl_oauthbearer_authorization_source` is `acl` and authorization is
+  disabled, `registry_authfile` is unset, or `sasl_oauthbearer_sub_claim_name` is empty.
+- The value is case-insensitive (`acl` or `ACL`).
+- Pick the claim the Kafka brokers use as the principal so ACLs match across both. Claims
+  differ per provider. For example, in Microsoft Entra ID client-credentials tokens `sub` is
+  the service principal object ID, while `azp` is the application (client) ID.
+- Basic-auth users in the same file keep working.
+- Changes to the file are picked up without a restart.
+
+:::warning
+OIDC identities and basic-auth users share one namespace: a token whose claim equals a
+username in the file, including internal users, gets that user's permissions. Only use a
+claim whose value users cannot choose themselves. Avoid `email` or `preferred_username` on
+an identity provider that allows self-registration or profile edits.
+:::
+
 ### Docker example
 
 ```yaml
@@ -161,11 +208,11 @@ set, the Schema Registry serves both systems at once and dispatches on each requ
 OIDC one at a time — no client ever sends more than one header, and no coordinated
 switch is required.
 
-| `Authorization` header | Handled as                                                                                                                                                                                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Bearer <jwt>`         | **OIDC.** Token is validated; invalid or expired → `401` (no fallback). Authorization uses role mapping when `sasl_oauthbearer_authorization_enabled` is `true`, otherwise a valid token is allowed. The authorization file's ACL is not consulted. |
-| `Basic <base64>`       | **Basic.** Credentials are checked against the authorization file, and its ACL is enforced — regardless of the OIDC authorization flag.                                                                                                             |
-| missing / other        | `401`                                                                                                                                                                                                                                               |
+| `Authorization` header | Handled as                                                                                                                                                                                                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Bearer <jwt>`         | **OIDC.** Token is validated; invalid or expired → `401` (no fallback). When `sasl_oauthbearer_authorization_enabled` is `true`, authorization uses token roles, or the authorization file's ACL with `sasl_oauthbearer_authorization_source: acl`; otherwise a valid token is allowed. |
+| `Basic <base64>`       | **Basic.** Credentials are checked against the authorization file, and its ACL is enforced — regardless of the OIDC authorization flag.                                                                                                                                                 |
+| missing / other        | `401`                                                                                                                                                                                                                                                                                   |
 
 Notes:
 

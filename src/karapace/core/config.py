@@ -59,6 +59,11 @@ class ServerTLSClientAuth(str, enum.Enum):
     REQUIRED = "required"
 
 
+class OIDCAuthorizationSource(str, enum.Enum):
+    TOKEN_ROLES = "token_roles"
+    ACL = "acl"
+
+
 def get_client_auth_verify_mode(
     client_auth_mode: ServerTLSClientAuth,
     *,
@@ -142,6 +147,8 @@ class Config(BaseSettings):
     # OIDC for Schema Registry (OIDCTokenValidator). authZ requires authN.
     sasl_oauthbearer_authentication_enabled: bool = False
     sasl_oauthbearer_authorization_enabled: bool = False
+    # token_roles: roles in the JWT; acl: authfile permissions keyed by the sub claim.
+    sasl_oauthbearer_authorization_source: OIDCAuthorizationSource = OIDCAuthorizationSource.TOKEN_ROLES
     sasl_oauthbearer_jwks_endpoint_url: str | None = None
     # Dev/test only — allows http:// JWKS URLs. Plain HTTP lets an in-path attacker swap
     # the signing keys and forge tokens. Production deployments must leave this false.
@@ -254,6 +261,12 @@ class Config(BaseSettings):
             return -1
         return v
 
+    @field_validator("sasl_oauthbearer_authorization_source", mode="before")
+    def normalize_oidc_authorization_source(cls, v):
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
     @model_validator(mode="after")
     def _enforce_authn_when_authz_enabled(self) -> Config:
         # Backwards-compat: prior to splitting authN/authZ, sasl_oauthbearer_authorization_enabled was the
@@ -266,6 +279,21 @@ class Config(BaseSettings):
                 "Auto-enabling authentication for backwards compatibility."
             )
             self.sasl_oauthbearer_authentication_enabled = True
+        return self
+
+    @model_validator(mode="after")
+    def _validate_oidc_acl_authorization(self) -> Config:
+        # Only ACL mode needs these; a misconfigured ACL mode would otherwise allow every token.
+        if self.sasl_oauthbearer_authorization_source != OIDCAuthorizationSource.ACL:
+            return self
+        if not self.sasl_oauthbearer_authorization_enabled:
+            raise ValueError(
+                "sasl_oauthbearer_authorization_source=acl requires sasl_oauthbearer_authorization_enabled=true"
+            )
+        if not self.registry_authfile:
+            raise ValueError("sasl_oauthbearer_authorization_source=acl requires registry_authfile")
+        if not self.sasl_oauthbearer_sub_claim_name:
+            raise ValueError("sasl_oauthbearer_authorization_source=acl requires sasl_oauthbearer_sub_claim_name")
         return self
 
     def get_rest_base_uri(self) -> str:
