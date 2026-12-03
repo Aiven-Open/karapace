@@ -52,11 +52,16 @@ default) and that the instance has access to that topic.
   (bad signature, issuer, audience, or expired).
 - A `403` means the token is valid but lacks the role required for the request method.
   Check `sasl_oauthbearer_method_roles` and `sasl_oauthbearer_roles_claim_path`.
-- With `sasl_oauthbearer_authorization_source: acl`, a denied request on a subject route
-  returns `404` (`40401`, subject not found) rather than `403`, so callers cannot probe which
-  subjects exist. If the Schema Registry log shows `principal '<value>' has no authfile
-permissions`, add a `permissions` entry for that exact value, or change
-  `sasl_oauthbearer_sub_claim_name`.
+- With `sasl_oauthbearer_authorization_source: acl`, a valid token whose identity has no
+  matching authfile permission gets:
+  - `404` (`40401`, subject not found) on a request for a specific subject, such as
+    `/subjects/{subject}/...`, `/config/{subject}` or `/mode/{subject}`. The response is the
+    same as for a missing subject, so callers cannot probe which subjects exist.
+  - `403` on global `/config` and `/mode`.
+  - Only the permitted subjects in list responses such as `GET /subjects`.
+
+  If the Schema Registry log shows `principal '<value>' has no authfile permissions`, add a
+  `permissions` entry for that exact value, or change `sasl_oauthbearer_sub_claim_name`.
 
 ## Protobuf compiler version
 
