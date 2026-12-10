@@ -165,6 +165,60 @@ def test_protobuf_field_type_incompatible_alter():
     assert not result.is_compatible()
 
 
+def test_protobuf_new_leaf_dependency_before_existing_ones_is_compatible() -> None:
+    side = """\
+    syntax = "proto3";
+    package trading;
+    enum Side {
+      SIDE_UNSPECIFIED = 0;
+      BUY = 1;
+    }
+    """
+    currency = """\
+    syntax = "proto3";
+    package trading;
+    enum Currency {
+      CURRENCY_UNSPECIFIED = 0;
+      EUR = 1;
+    }
+    """
+    order_v1 = """\
+    syntax = "proto3";
+    package trading;
+    import "Side.proto";
+    message Order {
+      .trading.Side side = 1;
+    }
+    """
+    order_v2 = """\
+    syntax = "proto3";
+    package trading;
+    import "Currency.proto";
+    import "Side.proto";
+    message Order {
+      .trading.Side side = 1;
+      .trading.Currency currency = 2;
+    }
+    """
+
+    def dependency(name: str, schema: str) -> Dependency:
+        return Dependency(name, Subject(name), 1, ValidatedTypedSchema.parse(SchemaType.PROTOBUF, schema))
+
+    side_dep = dependency("Side.proto", side)
+    currency_dep = dependency("Currency.proto", currency)
+    old = ValidatedTypedSchema.parse(SchemaType.PROTOBUF, order_v1, None, {"Side.proto": side_dep}).schema
+    # The new leaf dependency comes first, as it does when imports are sorted.
+    new = ValidatedTypedSchema.parse(
+        SchemaType.PROTOBUF, order_v2, None, {"Currency.proto": currency_dep, "Side.proto": side_dep}
+    ).schema
+    result = CompareResult()
+
+    # BACKWARD compatibility compares the writer (old) against the reader (new).
+    old.compare(new, result)
+
+    assert result.is_compatible()
+
+
 def test_protobuf_field_label_compatible_alter():
     proto1 = """
            |syntax = "proto3";
