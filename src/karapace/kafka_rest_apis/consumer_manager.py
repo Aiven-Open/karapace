@@ -234,6 +234,7 @@ class ConsumerManager:
                     auto_offset_reset=request_data["auto.offset.reset"],
                     client_id=client_id,
                     enable_auto_commit=request_data["auto.commit.enable"],
+                    enable_auto_offset_store=False,
                     # TODO: fix the fetch max wait not in the config class
                     # fetch_max_wait_ms=self.config.consumer_fetch_max_wait_ms,
                     fetch_message_max_bytes=self.config.consumer_request_max_bytes,
@@ -570,7 +571,7 @@ class ConsumerManager:
                     is_first_fetch = False
 
                     # Process all messages from this consume call
-                    for message in messages:
+                    for index, message in enumerate(messages):
                         if message.error() is not None:
                             raise translate_from_kafkaerror(message.error())
                         key_bytes = len(message.key()) if message.key() else 0
@@ -579,6 +580,16 @@ class ConsumerManager:
                         consumed_messages.append(message)
                         # Stop if we've reached max_bytes
                         if read_bytes >= max_bytes:
+                            # The rest of the batch is already out of librdkafka's queue, rewind so the
+                            # next fetch returns it
+                            seeks: dict[tuple[str, int], int] = {}
+                            for unreturned in messages[index + 1 :]:
+                                seeks.setdefault((unreturned.topic(), unreturned.partition()), unreturned.offset())
+                            for (topic, partition), offset in seeks.items():
+                                try:
+                                    await consumer.seek(TopicPartition(topic, partition, offset))
+                                except KafkaError as ex:
+                                    LOG.warning("Failed to rewind %s[%d] to %d: %s", topic, partition, offset, ex)
                             break
 
                 except (GroupAuthorizationFailedError, TopicAuthorizationFailedError):
@@ -601,6 +612,17 @@ class ConsumerManager:
                 read_bytes,
                 time.monotonic() - start_time,
             )
+
+            if consumed_messages:
+                # Auto offset store is disabled so commits only cover records returned to the client
+                next_offsets = {(m.topic(), m.partition()): m.offset() + 1 for m in consumed_messages}
+                try:
+                    await consumer.store_offsets(
+                        [TopicPartition(topic, partition, offset) for (topic, partition), offset in next_offsets.items()]
+                    )
+                except KafkaError as ex:
+                    # e.g. the partition was revoked by a rebalance after consume(), the new owner reads it again
+                    LOG.warning("Failed to store offsets for %s: %s", internal_name, ex)
 
             # Get appropriate deserialization functions for this format
             deserialize_key_func, deserialize_value_func, use_parallel = self._get_deserialize_functions(request_format)
