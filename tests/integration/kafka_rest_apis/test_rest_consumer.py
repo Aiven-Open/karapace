@@ -1011,6 +1011,79 @@ async def test_consume_with_max_bytes(rest_async_client, admin_client, producer)
         assert msg["offset"] == i, f"Expected sequential offsets, got {msg['offset']} at position {i}"
 
 
+async def test_consume_with_max_bytes_does_not_skip_records(rest_async_client, admin_client, producer):
+    """Consecutive fetches limited by max_bytes must not lose the rest of a consumed batch (#1393)."""
+    group_name = "max_bytes_no_skip_group"
+    fmt = "binary"
+    header = copy.deepcopy(REST_HEADERS[fmt])
+    instance_id = await new_consumer(rest_async_client, group_name, fmt=fmt)
+    topic_name = new_topic(admin_client)
+    await wait_for_topics(rest_async_client, topic_names=[topic_name], timeout=NEW_TOPIC_TIMEOUT, sleep=1)
+
+    num_messages = 10
+    produce_sized_messages(producer, topic_name, num_messages, message_size=1000)
+    await assign_and_seek_to_beginning(rest_async_client, group_name, instance_id, topic_name, header)
+
+    header["Accept"] = f"application/vnd.kafka.{fmt}.v2+json"
+    consume_path = f"/consumers/{group_name}/instances/{instance_id}/records?timeout=5000&max_bytes=3000"
+    offsets = []
+    for _ in range(num_messages):
+        resp = await rest_async_client.get(consume_path, headers=header)
+        assert resp.ok, f"Expected a successful response: {resp}"
+        data = resp.json()
+        assert len(data) <= 3, f"Fetched more records than max_bytes allows: {data}"
+        offsets.extend(msg["offset"] for msg in data)
+        if len(offsets) >= num_messages:
+            break
+
+    assert offsets == list(range(num_messages))
+
+
+async def test_consume_with_max_bytes_commits_only_returned_records(rest_async_client, admin_client, producer):
+    """Committing after a max_bytes limited fetch must not commit past the last returned record (#1393)."""
+    group_name = "max_bytes_commit_group"
+    fmt = "binary"
+    header = copy.deepcopy(REST_HEADERS[fmt])
+    instance_id = await new_consumer(
+        rest_async_client, group_name, fmt=fmt, payload_override={"auto.commit.enable": "false"}
+    )
+    topic_name = new_topic(admin_client)
+    await wait_for_topics(rest_async_client, topic_names=[topic_name], timeout=NEW_TOPIC_TIMEOUT, sleep=1)
+
+    produce_sized_messages(producer, topic_name, num_messages=10, message_size=1000)
+    await assign_and_seek_to_beginning(rest_async_client, group_name, instance_id, topic_name, header)
+
+    header["Accept"] = f"application/vnd.kafka.{fmt}.v2+json"
+    consume_path = f"/consumers/{group_name}/instances/{instance_id}/records?timeout=5000&max_bytes=3000"
+    resp = await rest_async_client.get(consume_path, headers=header)
+    assert resp.ok, f"Expected a successful response: {resp}"
+    data = resp.json()
+    assert data, "Should have fetched at least 1 message"
+    last_offset = data[-1]["offset"]
+    assert last_offset < 9, f"max_bytes should have limited the fetch: {data}"
+
+    offsets_path = f"/consumers/{group_name}/instances/{instance_id}/offsets"
+    await repeat_until_successful_request(
+        rest_async_client.post,
+        offsets_path,
+        json_data={},
+        headers=header,
+        error_msg="Unexpected response status for offset commit",
+        timeout=20,
+        sleep=1,
+    )
+
+    res = await rest_async_client.get(
+        offsets_path,
+        headers=header,
+        json={"partitions": [{"topic": topic_name, "partition": 0}]},
+    )
+    assert res.ok, f"Unexpected response status for {res}"
+    committed = res.json()["offsets"]
+    assert len(committed) == 1, f"Unexpected offsets response {committed}"
+    assert committed[0]["offset"] == last_offset + 1, f"Committed past the returned records: {committed}"
+
+
 async def test_consume_with_small_max_bytes(rest_async_client, admin_client, producer):
     """Test consuming with very small max_bytes (should still get at least 1 message)."""
     group_name = "small_max_bytes_group"
