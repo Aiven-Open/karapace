@@ -32,16 +32,25 @@ def read_varint(bio: BytesIO) -> int:
             return varint
 
 
+def read_zigzag_varint(bio: BytesIO) -> int:
+    """Read a zigzag encoded variable-length integer."""
+    value = read_varint(bio)
+    return (value >> 1) ^ -(value & 1)
+
+
 def read_indexes(bio: BytesIO) -> list[int]:
+    # The Confluent wire format encodes the length and the indexes as zigzag varints
     try:
-        size: int = read_varint(bio)
+        size: int = read_zigzag_varint(bio)
+        if size == 0:
+            return [0]
+        if size < 0:
+            raise IllegalArgumentException(f"Invalid message indexes length: {size}")
+        return [read_zigzag_varint(bio) for _ in range(size)]
     except EOFError:
         # TODO: change exception
 
         raise IllegalArgumentException("problem with reading binary data")
-    if size == 0:
-        return [0]
-    return [read_varint(bio) for _ in range(size)]
 
 
 def write_varint(bio: BytesIO, value: int) -> int:
