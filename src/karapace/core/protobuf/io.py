@@ -17,7 +17,6 @@ from karapace.core.protobuf.exception import (
 from karapace.core.protobuf.message_element import MessageElement
 from karapace.core.protobuf.protobuf_to_dict import dict_to_protobuf, protobuf_to_dict
 from karapace.core.protobuf.schema import ProtobufSchema
-from karapace.core.protobuf.type_element import TypeElement
 from multiprocessing.queues import Queue
 from pathlib import Path
 from typing import Final, Protocol, TypeAlias
@@ -63,18 +62,16 @@ def match_schemas(writer_schema: ProtobufSchema, reader_schema: ProtobufSchema) 
 
 def find_message_name(schema: ProtobufSchema, indexes: Iterable[int]) -> str:
     result: list[str] = []
-    types = schema.proto_file_element.types
+    # The indexes count messages only, enums declared next to them are skipped
+    messages = [t for t in schema.proto_file_element.types if isinstance(t, MessageElement)]
     for index in indexes:
         try:
-            message = types[index]
+            message = messages[index]
         except IndexError:
             raise IllegalArgumentException(f"Invalid message indexes: {indexes}")
 
-        if message and isinstance(message, MessageElement):
-            result.append(message.name)
-            types = message.nested_types
-        else:
-            raise IllegalArgumentException(f"Invalid message indexes: {indexes}")
+        result.append(message.name)
+        messages = [t for t in message.nested_types if isinstance(t, MessageElement)]
 
     # for java we also need package name. But in case we will use protoc
     # for compiling to python we can ignore it at all
@@ -353,17 +350,12 @@ class ProtobufDatumWriter:
     def __init__(self, config: Config, writer_schema: ProtobufSchema) -> None:
         self.config = config
         self._writer_schema = writer_schema
-        a: ProtobufSchema = writer_schema
-        el: TypeElement
-        self._message_name = ""
-        for idx, el in enumerate(a.proto_file_element.types):
-            if isinstance(el, MessageElement):
-                self._message_name = el.name
-                self._message_index = idx
-                break
-
-        if self._message_name == "":
+        # The index counts messages only, so the first message is always 0
+        messages = [el for el in writer_schema.proto_file_element.types if isinstance(el, MessageElement)]
+        if not messages:
             raise ProtobufTypeException("No message in protobuf schema")
+        self._message_name = messages[0].name
+        self._message_index = 0
 
     def write_index(self, writer: BytesIO) -> None:
         write_indexes(writer, [self._message_index])
