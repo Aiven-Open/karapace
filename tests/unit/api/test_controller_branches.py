@@ -240,15 +240,30 @@ async def test_config_subject_set_sends_message_and_returns() -> None:
 # ---- config_subject_delete ----
 
 
-async def test_config_subject_delete_calls_registry() -> None:
+async def test_config_subject_delete_returns_deleted_config() -> None:
     registry = MagicMock()
     registry.schema_reader.config.compatibility = "BACKWARD"
+    registry.database.get_subject_compatibility.return_value = "FULL"
     ctrl = _controller(registry)
 
     response = await ctrl.config_subject_delete(subject="s")
 
-    assert response.compatibility == "BACKWARD"
+    assert response.compatibility == "FULL"
     registry.send_config_subject_delete_message.assert_called_once_with(subject=Subject("s"))
+
+
+async def test_config_subject_delete_not_found_when_no_subject_config() -> None:
+    registry = MagicMock()
+    registry.schema_reader.config.compatibility = "BACKWARD"
+    registry.database.get_subject_compatibility.return_value = None
+    ctrl = _controller(registry)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await ctrl.config_subject_delete(subject="s")
+
+    assert exc_info.value.status_code == 404
+    assert exc_info.value.detail["error_code"] == 40401
+    registry.send_config_subject_delete_message.assert_not_called()
 
 
 # ---- config_subject_get ----
