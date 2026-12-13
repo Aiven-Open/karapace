@@ -108,6 +108,28 @@ async def test_fetch_does_not_store_offsets_when_deserialization_fails() -> None
     consumer.store_offsets.assert_not_awaited()
 
 
+async def test_fetch_deserialization_failure_rewinds_records() -> None:
+    """A failed deserialize must seek back so the next fetch returns the same records instead of skipping them."""
+    consumer = AsyncMock()
+    consumer.consume.side_effect = [
+        [
+            _message(partition=0, offset=5, value=b"{}"),
+            _message(partition=1, offset=7, value=b"{}"),
+            _message(partition=0, offset=6, value=b"not json"),
+        ],
+        [],
+    ]
+
+    manager = _manager_with_consumer(consumer, serialization_format="json")
+    response = await _fetch(manager, fmt="json")
+
+    assert response.status == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert consumer.seek.await_count == 2
+    consumer.seek.assert_any_await(TopicPartition("t", 0, 5))
+    consumer.seek.assert_any_await(TopicPartition("t", 1, 7))
+    consumer.store_offsets.assert_not_awaited()
+
+
 async def test_fetch_failed_seek_fails_request_unless_rebalance() -> None:
     """Non-rebalance seek failures must fail the request; IllegalStateError after revoke only warns."""
 

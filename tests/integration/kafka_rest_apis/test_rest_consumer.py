@@ -1084,6 +1084,40 @@ async def test_consume_with_max_bytes_commits_only_returned_records(rest_async_c
     assert committed[0]["offset"] == last_offset + 1, f"Committed past the returned records: {committed}"
 
 
+async def test_consume_after_deserialization_error_does_not_skip_records(rest_async_client, admin_client, producer):
+    """A fetch that fails to deserialize must not move the consumer past the records it could not return."""
+    group_name = "deserialization_error_no_skip_group"
+    fmt = "json"
+    header = copy.deepcopy(REST_HEADERS[fmt])
+    instance_id = await new_consumer(rest_async_client, group_name, fmt=fmt)
+    topic_name = new_topic(admin_client)
+    await wait_for_topics(rest_async_client, topic_names=[topic_name], timeout=NEW_TOPIC_TIMEOUT, sleep=1)
+
+    producer.send(topic_name, value=b'{"n": 0}')
+    producer.send(topic_name, value=b"not json")
+    producer.send(topic_name, value=b'{"n": 2}')
+    producer.flush()
+    await assign_and_seek_to_beginning(rest_async_client, group_name, instance_id, topic_name, header)
+
+    header["Accept"] = f"application/vnd.kafka.{fmt}.v2+json"
+    consume_path = f"/consumers/{group_name}/instances/{instance_id}/records?timeout=5000"
+    for _ in range(2):
+        resp = await rest_async_client.get(consume_path, headers=header)
+        assert resp.status_code == 422, f"Expected the bad record to fail again instead of being skipped: {resp}"
+
+    # Moving past the bad record with the positions API lets the consumer continue
+    seek_path = f"/consumers/{group_name}/instances/{instance_id}/positions"
+    resp = await rest_async_client.post(
+        seek_path,
+        headers=header,
+        json={"offsets": [{"topic": topic_name, "partition": 0, "offset": 2}]},
+    )
+    assert resp.ok, f"Unexpected response status for seek: {resp}"
+    resp = await rest_async_client.get(consume_path, headers=header)
+    assert resp.ok, f"Expected a successful response: {resp}"
+    assert [msg["offset"] for msg in resp.json()] == [2]
+
+
 async def test_consume_with_small_max_bytes(rest_async_client, admin_client, producer):
     """Test consuming with very small max_bytes (should still get at least 1 message)."""
     group_name = "small_max_bytes_group"

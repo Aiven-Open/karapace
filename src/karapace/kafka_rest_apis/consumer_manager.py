@@ -615,14 +615,22 @@ class ConsumerManager:
             deserialize_key_func, deserialize_value_func, use_parallel = self._get_deserialize_functions(request_format)
 
             # Deserialize messages using sync or parallel path based on format
-            if use_parallel:
-                response = await self._deserialize_messages_parallel(
-                    consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
-                )
-            else:
-                response = self._deserialize_messages_sync(
-                    consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
-                )
+            try:
+                if use_parallel:
+                    response = await self._deserialize_messages_parallel(
+                        consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
+                    )
+                else:
+                    response = self._deserialize_messages_sync(
+                        consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
+                    )
+            except Exception:
+                # None of the records reach the client and their offsets are not stored, but the consumer
+                # position is already past them. Seek back so the next fetch returns them again instead of
+                # skipping them. Like a plain Kafka consumer, a record that can never be deserialized keeps
+                # failing until the client moves past it with the positions API.
+                await self._rewind_messages(consumer, consumed_messages, content_type)
+                raise
 
             if consumed_messages:
                 # Store only after a successful deserialize so commits cover records returned to the client
