@@ -512,7 +512,7 @@ class ConsumerManager:
                 if val <= 0:
                     KarapaceBase.internal_error(message=f"Invalid request parameter {val}", content_type=content_type)
             LOG.info(
-                "Will consume messages with a total timeout of %dms, " "until at least %d bytes have been fetched",
+                "Will consume messages with a total timeout of %dms, until at least %d bytes have been fetched",
                 timeout,
                 max_bytes,
             )
@@ -573,6 +573,11 @@ class ConsumerManager:
                     # Process all messages from this consume call
                     for index, message in enumerate(messages):
                         if message.error() is not None:
+                            # Client gets an error and none of the records; rewind everything already
+                            # taken off librdkafka's queue so the next fetch can redeliver them
+                            await self._rewind_messages(
+                                consumer, list(consumed_messages) + list(messages[index:]), content_type
+                            )
                             raise translate_from_kafkaerror(message.error())
                         key_bytes = len(message.key()) if message.key() else 0
                         value_bytes = len(message.value()) if message.value() else 0
@@ -582,14 +587,7 @@ class ConsumerManager:
                         if read_bytes >= max_bytes:
                             # The rest of the batch is already out of librdkafka's queue, rewind so the
                             # next fetch returns it
-                            seeks: dict[tuple[str, int], int] = {}
-                            for unreturned in messages[index + 1 :]:
-                                seeks.setdefault((unreturned.topic(), unreturned.partition()), unreturned.offset())
-                            for (topic, partition), offset in seeks.items():
-                                try:
-                                    await consumer.seek(TopicPartition(topic, partition, offset))
-                                except KafkaError as ex:
-                                    LOG.warning("Failed to rewind %s[%d] to %d: %s", topic, partition, offset, ex)
+                            await self._rewind_messages(consumer, messages[index + 1 :], content_type)
                             break
 
                 except (GroupAuthorizationFailedError, TopicAuthorizationFailedError):
@@ -613,17 +611,6 @@ class ConsumerManager:
                 time.monotonic() - start_time,
             )
 
-            if consumed_messages:
-                # Auto offset store is disabled so commits only cover records returned to the client
-                next_offsets = {(m.topic(), m.partition()): m.offset() + 1 for m in consumed_messages}
-                try:
-                    await consumer.store_offsets(
-                        [TopicPartition(topic, partition, offset) for (topic, partition), offset in next_offsets.items()]
-                    )
-                except KafkaError as ex:
-                    # e.g. the partition was revoked by a rebalance after consume(), the new owner reads it again
-                    LOG.warning("Failed to store offsets for %s: %s", internal_name, ex)
-
             # Get appropriate deserialization functions for this format
             deserialize_key_func, deserialize_value_func, use_parallel = self._get_deserialize_functions(request_format)
 
@@ -636,6 +623,17 @@ class ConsumerManager:
                 response = self._deserialize_messages_sync(
                     consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
                 )
+
+            if consumed_messages:
+                # Store only after a successful deserialize so commits cover records returned to the client
+                next_offsets = {(m.topic(), m.partition()): m.offset() + 1 for m in consumed_messages}
+                try:
+                    await consumer.store_offsets(
+                        [TopicPartition(topic, partition, offset) for (topic, partition), offset in next_offsets.items()]
+                    )
+                except KafkaError as ex:
+                    # e.g. the partition was revoked by a rebalance after consume(), the new owner reads it again
+                    LOG.warning("Failed to store offsets for %s: %s", internal_name, ex)
 
             KarapaceBase.r(content_type=content_type, body=response)
 
@@ -722,6 +720,36 @@ class ConsumerManager:
                 raise DeserializationError(e) from e
 
         return deserialize_strict
+
+    @staticmethod
+    def _first_offsets_by_partition(messages) -> dict[tuple[str, int], int]:
+        seeks: dict[tuple[str, int], int] = {}
+        for message in messages:
+            topic = message.topic()
+            partition = message.partition()
+            offset = message.offset()
+            if topic is None or partition is None or offset is None or offset < 0:
+                continue
+            seeks.setdefault((topic, partition), offset)
+        return seeks
+
+    async def _rewind_messages(self, consumer, messages, content_type: str) -> None:
+        """Seek each partition back to its first unreturned offset so records can be redelivered.
+
+        A rebalance that revoked the partition is logged and ignored; any other seek failure
+        fails the request because the rest of the batch would otherwise be skipped.
+        """
+        for (topic, partition), offset in self._first_offsets_by_partition(messages).items():
+            try:
+                await consumer.seek(TopicPartition(topic, partition, offset))
+            except IllegalStateError as ex:
+                # Partition likely revoked; the new owner will read these again
+                LOG.warning("Failed to rewind %s[%d] to %d after rebalance: %s", topic, partition, offset, ex)
+            except KafkaError as ex:
+                KarapaceBase.internal_error(
+                    message=f"Failed to rewind {topic}[{partition}] to {offset}: {ex}",
+                    content_type=content_type,
+                )
 
     @staticmethod
     def _header_bytes(msg) -> int:
