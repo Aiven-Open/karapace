@@ -84,6 +84,10 @@ async def test_fetch_message_error_rewinds_unreturned_records() -> None:
     response = await _fetch(manager)
 
     assert response.status == HTTPStatus.INTERNAL_SERVER_ERROR
+    assert response.json["error_code"] == HTTPStatus.INTERNAL_SERVER_ERROR.value
+    assert response.json["topic"] == "t"
+    assert response.json["partition"] == 0
+    assert response.json["offset"] == 2
     consumer.seek.assert_awaited_once_with(TopicPartition("t", 0, 0))
     consumer.store_offsets.assert_not_awaited()
 
@@ -105,6 +109,10 @@ async def test_fetch_does_not_store_offsets_when_deserialization_fails() -> None
     response = await _fetch(manager, fmt="avro")
 
     assert response.status == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.json["error_code"] == 422
+    assert response.json["topic"] == "t"
+    assert response.json["partition"] == 0
+    assert response.json["offset"] == 0
     consumer.store_offsets.assert_not_awaited()
 
 
@@ -113,9 +121,9 @@ async def test_fetch_deserialization_failure_rewinds_records() -> None:
     consumer = AsyncMock()
     consumer.consume.side_effect = [
         [
-            _message(partition=0, offset=5, value=b"{}"),
-            _message(partition=1, offset=7, value=b"{}"),
-            _message(partition=0, offset=6, value=b"not json"),
+            _message(partition=0, offset=5, key=None, value=b'{"n": 5}'),
+            _message(partition=1, offset=7, key=None, value=b'{"n": 7}'),
+            _message(partition=0, offset=6, key=None, value=b"not json"),
         ],
         [],
     ]
@@ -124,6 +132,11 @@ async def test_fetch_deserialization_failure_rewinds_records() -> None:
     response = await _fetch(manager, fmt="json")
 
     assert response.status == HTTPStatus.UNPROCESSABLE_ENTITY
+    # Client can seek past exactly the failing record using these fields
+    assert response.json["error_code"] == 422
+    assert response.json["topic"] == "t"
+    assert response.json["partition"] == 0
+    assert response.json["offset"] == 6
     assert consumer.seek.await_count == 2
     consumer.seek.assert_any_await(TopicPartition("t", 0, 5))
     consumer.seek.assert_any_await(TopicPartition("t", 1, 7))

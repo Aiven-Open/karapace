@@ -578,7 +578,14 @@ class ConsumerManager:
                             await self._rewind_messages(
                                 consumer, list(consumed_messages) + list(messages[index:]), content_type
                             )
-                            raise translate_from_kafkaerror(message.error())
+                            translated = translate_from_kafkaerror(message.error())
+                            # for_code returns a class; other branches return an instance
+                            error = translated() if isinstance(translated, type) else translated
+                            KarapaceBase.internal_error(
+                                message=f"Failed to fetch: {error}",
+                                content_type=content_type,
+                                **self._record_location_fields(message),
+                            )
                         key_bytes = len(message.key()) if message.key() else 0
                         value_bytes = len(message.value()) if message.value() else 0
                         read_bytes += key_bytes + value_bytes + self._header_bytes(message)
@@ -730,6 +737,21 @@ class ConsumerManager:
         return deserialize_strict
 
     @staticmethod
+    def _record_location_fields(msg) -> dict:
+        """Topic/partition/offset for error responses so clients can seek past a bad record."""
+        fields: dict = {}
+        topic = msg.topic()
+        partition = msg.partition()
+        offset = msg.offset()
+        if topic is not None:
+            fields["topic"] = topic
+        if partition is not None:
+            fields["partition"] = partition
+        if offset is not None and offset >= 0:
+            fields["offset"] = offset
+        return fields
+
+    @staticmethod
     def _first_offsets_by_partition(messages) -> dict[tuple[str, int], int]:
         seeks: dict[tuple[str, int], int] = {}
         for message in messages:
@@ -802,6 +824,7 @@ class ConsumerManager:
                     message=f"key deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             try:
                 value = deserialize_value_func(msg.value())
@@ -810,6 +833,7 @@ class ConsumerManager:
                     message=f"value deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             # headers key only present when the record actually has them (unchanged shape otherwise)
             headers = self._encode_headers(msg)
@@ -839,6 +863,7 @@ class ConsumerManager:
                     message=f"key deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             try:
                 value = await deserialize_value_func(msg.value())
@@ -847,6 +872,7 @@ class ConsumerManager:
                     message=f"value deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             # headers key only present when the record actually has them (unchanged shape otherwise)
             headers = self._encode_headers(msg)

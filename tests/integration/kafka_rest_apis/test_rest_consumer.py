@@ -1101,16 +1101,30 @@ async def test_consume_after_deserialization_error_does_not_skip_records(rest_as
 
     header["Accept"] = f"application/vnd.kafka.{fmt}.v2+json"
     consume_path = f"/consumers/{group_name}/instances/{instance_id}/records?timeout=5000"
+    failing = None
     for _ in range(2):
         resp = await rest_async_client.get(consume_path, headers=header)
         assert resp.status_code == 422, f"Expected the bad record to fail again instead of being skipped: {resp}"
+        body = resp.json()
+        assert body["topic"] == topic_name
+        assert body["partition"] == 0
+        assert body["offset"] == 1
+        failing = body
 
     # Moving past the bad record with the positions API lets the consumer continue
     seek_path = f"/consumers/{group_name}/instances/{instance_id}/positions"
     resp = await rest_async_client.post(
         seek_path,
         headers=header,
-        json={"offsets": [{"topic": topic_name, "partition": 0, "offset": 2}]},
+        json={
+            "offsets": [
+                {
+                    "topic": failing["topic"],
+                    "partition": failing["partition"],
+                    "offset": failing["offset"] + 1,
+                }
+            ]
+        },
     )
     assert resp.ok, f"Unexpected response status for seek: {resp}"
     resp = await rest_async_client.get(consume_path, headers=header)
