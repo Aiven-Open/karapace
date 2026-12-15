@@ -242,6 +242,7 @@ class ConsumerManager:
                     security_protocol=self.config.security_protocol,
                     session_timeout_ms=session_timeout_ms,
                     socket_timeout_ms=request_timeout_ms,
+                    ssl_check_hostname=self.config.ssl_check_hostname,
                     ssl_cafile=self.config.ssl_cafile,
                     ssl_certfile=self.config.ssl_certfile,
                     ssl_crlfile=self.config.ssl_crlfile,

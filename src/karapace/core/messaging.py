@@ -42,6 +42,7 @@ class KarapaceProducer:
                     client_id=self._config.client_id,
                     verify_connection=False,
                     security_protocol=self._config.security_protocol,
+                    ssl_check_hostname=self._config.ssl_check_hostname,
                     ssl_cafile=self._config.ssl_cafile,
                     ssl_certfile=self._config.ssl_certfile,
                     ssl_keyfile=self._config.ssl_keyfile,
