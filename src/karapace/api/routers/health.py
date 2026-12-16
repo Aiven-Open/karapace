@@ -16,6 +16,9 @@ from pydantic import BaseModel
 
 class HealthStatus(BaseModel):
     schema_registry_ready: bool
+    # True once the schemas topic has been read to the end after startup. Stays true across
+    # rebalances, unlike `schema_registry_ready`.
+    schema_registry_initial_load_completed: bool
     schema_registry_startup_time_sec: float
     schema_registry_reader_current_offset: int
     schema_registry_reader_highest_offset: int
@@ -41,6 +44,9 @@ health_router = APIRouter(
 
 def set_health_status_tracing_attributes(health_check_span: Span, health_status: HealthStatus) -> None:
     health_check_span.set_attribute("schema_registry_ready", health_status.schema_registry_ready)
+    health_check_span.set_attribute(
+        "schema_registry_initial_load_completed", health_status.schema_registry_initial_load_completed
+    )
     health_check_span.set_attribute("schema_registry_startup_time_sec", health_status.schema_registry_startup_time_sec)
     health_check_span.set_attribute(
         "schema_registry_reader_current_offset", health_status.schema_registry_reader_current_offset
@@ -67,6 +73,7 @@ async def health(
         cs = schema_registry.mc.get_coordinator_status()
         health_status = HealthStatus(
             schema_registry_ready=schema_reader_is_ready,
+            schema_registry_initial_load_completed=schema_registry.schema_reader.initial_load_completed,
             schema_registry_startup_time_sec=starttime,
             schema_registry_reader_current_offset=schema_registry.schema_reader.offset,
             schema_registry_reader_highest_offset=schema_registry.schema_reader.highest_offset(),
