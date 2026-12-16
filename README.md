@@ -11,8 +11,8 @@
 | src/karapace/api/factory.py                              |       42 |       18 |        0 |        0 |     57% |38-47, 57-73 |
 | src/karapace/api/forward\_client.py                      |       65 |        3 |       16 |        3 |     93% |69-\>72, 81, 133, 148 |
 | src/karapace/api/http\_handlers/\_\_init\_\_.py          |       19 |        2 |        2 |        1 |     86% |    18, 27 |
-| src/karapace/api/middlewares/\_\_init\_\_.py             |       70 |        0 |       18 |        0 |    100% |           |
-| src/karapace/api/oidc/validator.py                       |      123 |        6 |       46 |        4 |     94% |91, 106, 149-\>151, 173, 213-215 |
+| src/karapace/api/middlewares/\_\_init\_\_.py             |       71 |        0 |       18 |        0 |    100% |           |
+| src/karapace/api/oidc/validator.py                       |      130 |        5 |       48 |        3 |     96% |96, 111, 158-\>160, 223-225 |
 | src/karapace/api/routers/compatibility.py                |       21 |        1 |        2 |        1 |     91% |        42 |
 | src/karapace/api/routers/config.py                       |       64 |        0 |       22 |        0 |    100% |           |
 | src/karapace/api/routers/errors.py                       |       48 |        0 |        0 |        0 |    100% |           |
@@ -29,7 +29,7 @@
 | src/karapace/api/telemetry/metrics.py                    |       31 |        0 |        0 |        0 |    100% |           |
 | src/karapace/api/telemetry/middleware.py                 |       30 |        0 |        0 |        0 |    100% |           |
 | src/karapace/api/telemetry/setup.py                      |       20 |        2 |        0 |        0 |     90% |     36-37 |
-| src/karapace/api/user.py                                 |       18 |        6 |        4 |        1 |     68% |     30-35 |
+| src/karapace/api/user.py                                 |       29 |        6 |       10 |        1 |     82% |     44-49 |
 | src/karapace/core/anonymize\_schemas/anonymize\_avro.py  |       61 |        0 |       22 |        0 |    100% |           |
 | src/karapace/core/auth.py                                |      197 |        1 |       30 |        1 |     99% |       324 |
 | src/karapace/core/auth\_container.py                     |        8 |        0 |        0 |        0 |    100% |           |
@@ -44,7 +44,7 @@
 | src/karapace/core/compatibility/jsonschema/utils.py      |      176 |       24 |       88 |       13 |     83% |89, 103, 110, 143-\>147, 176-177, 230, 252-262, 275, 324-328, 334, 436-\>435, 455, 464, 480, 492 |
 | src/karapace/core/compatibility/protobuf/checks.py       |       17 |        0 |        6 |        0 |    100% |           |
 | src/karapace/core/compatibility/schema\_compatibility.py |       66 |       18 |       30 |        4 |     65% |43, 57-67, 110-\>151, 122-149, 165 |
-| src/karapace/core/config.py                              |      313 |       96 |       80 |        6 |     62% |42-43, 67-76, 254, 272, 301-305, 315-\>319, 319-\>325, 335, 336-\>340, 360-368, 396-401, 408-410, 417-419, 424, 430, 434, 438, 443-469, 473-512 |
+| src/karapace/core/config.py                              |      333 |       97 |       90 |        7 |     64% |42-43, 72-81, 261, 268, 300, 329-333, 343-\>347, 347-\>353, 363, 364-\>368, 388-396, 424-429, 436-438, 445-447, 452, 458, 462, 466, 471-497, 501-540 |
 | src/karapace/core/constants.py                           |       18 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/container.py                           |        8 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/coordinator/master\_coordinator.py     |       99 |       15 |       18 |        6 |     80% |83-85, 88-92, 102-\>104, 107, 109-110, 153-158, 183, 193 |
@@ -72,7 +72,7 @@
 | src/karapace/core/protobuf/compare\_result.py            |       58 |        1 |        6 |        0 |     98% |        66 |
 | src/karapace/core/protobuf/compare\_type\_lists.py       |       42 |        5 |       22 |        3 |     84% |49, 53-56, 64 |
 | src/karapace/core/protobuf/compare\_type\_storage.py     |      106 |       17 |       40 |       11 |     81% |25, 36, 62-64, 96, 100, 103, 108, 112, 115, 119, 127, 140-142, 145 |
-| src/karapace/core/protobuf/encoding\_variants.py         |       43 |       30 |       18 |        2 |     28% |16-32, 36-44, 49, 55-66 |
+| src/karapace/core/protobuf/encoding\_variants.py         |       55 |        1 |       22 |        1 |     97% |        60 |
 | src/karapace/core/protobuf/enum\_constant\_element.py    |       21 |        0 |        2 |        0 |    100% |           |
 | src/karapace/core/protobuf/enum\_element.py              |       51 |        4 |       26 |        4 |     90% |56-\>59, 60-61, 76, 79 |
 | src/karapace/core/protobuf/exception.py                  |       23 |        8 |        4 |        0 |     56% | 45, 50-56 |
@@ -81,7 +81,7 @@
 | src/karapace/core/protobuf/field.py                      |        7 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/protobuf/field\_element.py             |      101 |        8 |       38 |        6 |     90% |110, 113, 143, 149, 160, 167, 172, 175 |
 | src/karapace/core/protobuf/group\_element.py             |       27 |        0 |        6 |        1 |     97% |   34-\>38 |
-| src/karapace/core/protobuf/io.py                         |      185 |       55 |       44 |       15 |     66% |61, 65-81, 108, 110-111, 130, 139-\>162, 149-153, 155-\>162, 163-\>167, 185-195, 199, 224-229, 260-263, 284-\>286, 299-313, 346-347, 359-\>365, 360-\>359, 366 |
+| src/karapace/core/protobuf/io.py                         |      178 |       43 |       38 |       13 |     72% |60, 105, 107-108, 127, 136-\>159, 146-150, 152-\>159, 160-\>164, 182-192, 196, 221-226, 257-260, 281-\>283, 296-310, 343-344, 356 |
 | src/karapace/core/protobuf/known\_dependency.py          |       21 |        0 |        6 |        1 |     96% |   14-\>16 |
 | src/karapace/core/protobuf/kotlin\_wrapper.py            |       19 |        1 |        8 |        0 |     96% |        37 |
 | src/karapace/core/protobuf/location.py                   |       27 |        3 |        8 |        3 |     83% |19, 30, 39, 46-\>50 |
@@ -129,7 +129,7 @@
 | src/karapace/rapu.py                                     |      261 |       67 |       76 |       18 |     70% |111, 115, 148, 151, 235-258, 283-287, 292, 298-303, 307, 314, 317-\>320, 320-\>330, 322-\>325, 325-\>328, 331-332, 335, 339, 341-342, 347-354, 359-364, 371, 374-375, 383, 405-408, 444, 451, 467, 481-483, 486-488 |
 | src/karapace/statsd.py                                   |       61 |       30 |       16 |        1 |     42% |37-39, 42, 51-58, 65-87 |
 | src/karapace/version.py                                  |       11 |        0 |        0 |        0 |    100% |           |
-| **TOTAL**                                                | **11729** | **1279** | **3302** |  **363** | **87%** |           |
+| **TOTAL**                                                | **11773** | **1238** | **3318** |  **360** | **88%** |           |
 
 13 empty files skipped.
 
