@@ -14,9 +14,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import psutil
+import pytest
 
 from karapace.core.config import Config
 from karapace.core.dependency import Dependency
+from karapace.core.protobuf.exception import IllegalArgumentException
+from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
+from karapace.core.protobuf.encoding_variants import write_indexes
 from karapace.core.protobuf.io import crawl_dependencies, calculate_class_name
 from karapace.core.protobuf.schema import ProtobufSchema
 from karapace.core.schema_models import ValidatedTypedSchema
@@ -25,6 +29,7 @@ from karapace.core.typing import Subject
 
 from karapace.core.protobuf.io import (
     _MP_CONTEXT,
+    find_message_name,
     get_protobuf_class_instance,
     ProtobufDatumReader,
     ProtobufDatumWriter,
@@ -215,3 +220,110 @@ def test_protobuf_round_trip_with_unpicklable_config(tmp_path: Path) -> None:
 
     # The child processes get only the runtime directory, the Config with its provider is never pickled
     assert ProtobufDatumReader(config, schema).read(bio) == datum
+
+
+def test_protobuf_read_second_message_of_schema(tmp_path: Path) -> None:
+    config = Config()
+    config.protobuf_runtime_directory = str(tmp_path / "runtime")
+    config.model_post_init(None)
+    schema = ProtobufSchema(
+        textwrap.dedent(
+            """\
+            syntax = "proto3";
+
+            message Student {
+              int32 id = 1;
+            }
+
+            message Teacher {
+              string name = 1;
+            }
+            """
+        )
+    )
+
+    # Build a Teacher payload with the protobuf library instead of writing its bytes by hand
+    file_descriptor = descriptor_pb2.FileDescriptorProto(name="school.proto", syntax="proto3")
+    student = file_descriptor.message_type.add(name="Student")
+    student.field.add(name="id", number=1, type=descriptor_pb2.FieldDescriptorProto.TYPE_INT32, label=1)
+    teacher = file_descriptor.message_type.add(name="Teacher")
+    teacher.field.add(name="name", number=1, type=descriptor_pb2.FieldDescriptorProto.TYPE_STRING, label=1)
+    pool = descriptor_pool.DescriptorPool()
+    pool.Add(file_descriptor)
+    teacher_class = message_factory.GetMessageClass(pool.FindMessageTypeByName("Teacher"))
+
+    # Teacher is the second message of the schema, so its indexes are [1]
+    bio = BytesIO()
+    write_indexes(bio, [1])
+    bio.write(teacher_class(name="bob").SerializeToString())
+    bio.seek(0)
+
+    assert ProtobufDatumReader(config, schema).read(bio) == {"name": "bob"}
+
+
+ENUM_FIRST_SCHEMA = textwrap.dedent(
+    """\
+    syntax = "proto3";
+
+    enum Color {
+      RED = 0;
+    }
+
+    message A {
+      string a = 1;
+    }
+
+    message B {
+      string b = 1;
+    }
+    """
+)
+
+
+@pytest.mark.parametrize(("indexes", "name"), [([0], "A"), ([1], "B")])
+def test_find_message_name_skips_enums(indexes: list[int], name: str) -> None:
+    assert find_message_name(ProtobufSchema(ENUM_FIRST_SCHEMA), indexes) == name
+
+
+def test_find_message_name_rejects_index_past_the_messages() -> None:
+    # Color is not a message, so only [0] and [1] exist
+    with pytest.raises(IllegalArgumentException):
+        find_message_name(ProtobufSchema(ENUM_FIRST_SCHEMA), [2])
+
+
+def test_protobuf_writer_index_ignores_enums_before_the_first_message(tmp_path: Path) -> None:
+    config = Config()
+    config.protobuf_runtime_directory = str(tmp_path / "runtime")
+    config.model_post_init(None)
+
+    bio = BytesIO()
+    ProtobufDatumWriter(config, ProtobufSchema(ENUM_FIRST_SCHEMA)).write_index(bio)
+
+    # A is the first message, so [0] with its single byte shortcut. 02 02 would be B for other clients
+    assert bio.getvalue() == b"\x00"
+
+
+def test_protobuf_read_second_message_after_an_enum(tmp_path: Path) -> None:
+    config = Config()
+    config.protobuf_runtime_directory = str(tmp_path / "runtime")
+    config.model_post_init(None)
+
+    file_descriptor = descriptor_pb2.FileDescriptorProto(name="enum_first.proto", syntax="proto3")
+    file_descriptor.enum_type.add(name="Color").value.add(name="RED", number=0)
+    file_descriptor.message_type.add(name="A").field.add(
+        name="a", number=1, type=descriptor_pb2.FieldDescriptorProto.TYPE_STRING, label=1
+    )
+    file_descriptor.message_type.add(name="B").field.add(
+        name="b", number=1, type=descriptor_pb2.FieldDescriptorProto.TYPE_STRING, label=1
+    )
+    pool = descriptor_pool.DescriptorPool()
+    pool.Add(file_descriptor)
+    b_class = message_factory.GetMessageClass(pool.FindMessageTypeByName("B"))
+
+    # B is the second message, so [1], whatever the position of the enum
+    bio = BytesIO()
+    write_indexes(bio, [1])
+    bio.write(b_class(b="bob").SerializeToString())
+    bio.seek(0)
+
+    assert ProtobufDatumReader(config, ProtobufSchema(ENUM_FIRST_SCHEMA)).read(bio) == {"b": "bob"}
