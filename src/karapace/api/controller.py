@@ -382,8 +382,19 @@ class KarapaceSchemaRegistryController:
         *,
         subject: str,
     ) -> CompatibilityResponse:
+        # Same as Confluent: 404 when the subject has no config of its own,
+        # otherwise return the config that was deleted.
+        compatibility = self.schema_registry.database.get_subject_compatibility(subject=Subject(subject))
+        if compatibility is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={
+                    "error_code": SchemaErrorCodes.SUBJECT_NOT_FOUND.value,
+                    "message": SchemaErrorMessages.SUBJECT_NOT_FOUND_FMT.value.format(subject=subject),
+                },
+            )
         self.schema_registry.send_config_subject_delete_message(subject=Subject(subject))
-        return CompatibilityResponse(compatibility=self.schema_registry.schema_reader.config.compatibility)
+        return CompatibilityResponse(compatibility=compatibility)
 
     @inject
     async def subjects_list(
