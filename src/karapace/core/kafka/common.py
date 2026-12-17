@@ -110,6 +110,7 @@ class KafkaClientParams(TypedDict, total=False):
     # Consumer-only
     auto_offset_reset: Literal["smallest", "earliest", "beginning", "largest", "latest", "end", "error"] | None
     enable_auto_commit: bool | None
+    enable_auto_offset_store: bool | None
     fetch_min_bytes: int | None
     fetch_message_max_bytes: int | None
     fetch_max_wait_ms: int | None
@@ -168,6 +169,7 @@ class _KafkaConfigMixin:
             # Consumer-only
             "auto.offset.reset": params.get("auto_offset_reset"),
             "enable.auto.commit": params.get("enable_auto_commit"),
+            "enable.auto.offset.store": params.get("enable_auto_offset_store"),
             "fetch.min.bytes": params.get("fetch_min_bytes"),
             "fetch.message.max.bytes": params.get("fetch_message_max_bytes"),
             "fetch.wait.max.ms": params.get("fetch_max_wait_ms"),

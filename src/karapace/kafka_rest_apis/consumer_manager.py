@@ -234,6 +234,7 @@ class ConsumerManager:
                     auto_offset_reset=request_data["auto.offset.reset"],
                     client_id=client_id,
                     enable_auto_commit=request_data["auto.commit.enable"],
+                    enable_auto_offset_store=False,
                     # TODO: fix the fetch max wait not in the config class
                     # fetch_max_wait_ms=self.config.consumer_fetch_max_wait_ms,
                     fetch_message_max_bytes=self.config.consumer_request_max_bytes,
@@ -511,7 +512,7 @@ class ConsumerManager:
                 if val <= 0:
                     KarapaceBase.internal_error(message=f"Invalid request parameter {val}", content_type=content_type)
             LOG.info(
-                "Will consume messages with a total timeout of %dms, " "until at least %d bytes have been fetched",
+                "Will consume messages with a total timeout of %dms, until at least %d bytes have been fetched",
                 timeout,
                 max_bytes,
             )
@@ -570,15 +571,30 @@ class ConsumerManager:
                     is_first_fetch = False
 
                     # Process all messages from this consume call
-                    for message in messages:
+                    for index, message in enumerate(messages):
                         if message.error() is not None:
-                            raise translate_from_kafkaerror(message.error())
+                            # Client gets an error and none of the records; rewind everything already
+                            # taken off librdkafka's queue so the next fetch can redeliver them
+                            await self._rewind_messages(
+                                consumer, list(consumed_messages) + list(messages[index:]), content_type
+                            )
+                            translated = translate_from_kafkaerror(message.error())
+                            # for_code returns a class; other branches return an instance
+                            error = translated() if isinstance(translated, type) else translated
+                            KarapaceBase.internal_error(
+                                message=f"Failed to fetch: {error}",
+                                content_type=content_type,
+                                **self._record_location_fields(message),
+                            )
                         key_bytes = len(message.key()) if message.key() else 0
                         value_bytes = len(message.value()) if message.value() else 0
                         read_bytes += key_bytes + value_bytes + self._header_bytes(message)
                         consumed_messages.append(message)
                         # Stop if we've reached max_bytes
                         if read_bytes >= max_bytes:
+                            # The rest of the batch is already out of librdkafka's queue, rewind so the
+                            # next fetch returns it
+                            await self._rewind_messages(consumer, messages[index + 1 :], content_type)
                             break
 
                 except (GroupAuthorizationFailedError, TopicAuthorizationFailedError):
@@ -606,14 +622,33 @@ class ConsumerManager:
             deserialize_key_func, deserialize_value_func, use_parallel = self._get_deserialize_functions(request_format)
 
             # Deserialize messages using sync or parallel path based on format
-            if use_parallel:
-                response = await self._deserialize_messages_parallel(
-                    consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
-                )
-            else:
-                response = self._deserialize_messages_sync(
-                    consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
-                )
+            try:
+                if use_parallel:
+                    response = await self._deserialize_messages_parallel(
+                        consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
+                    )
+                else:
+                    response = self._deserialize_messages_sync(
+                        consumed_messages, content_type, request_format, deserialize_key_func, deserialize_value_func
+                    )
+            except Exception:
+                # None of the records reach the client and their offsets are not stored, but the consumer
+                # position is already past them. Seek back so the next fetch returns them again instead of
+                # skipping them. Like a plain Kafka consumer, a record that can never be deserialized keeps
+                # failing until the client moves past it with the positions API.
+                await self._rewind_messages(consumer, consumed_messages, content_type)
+                raise
+
+            if consumed_messages:
+                # Store only after a successful deserialize so commits cover records returned to the client
+                next_offsets = {(m.topic(), m.partition()): m.offset() + 1 for m in consumed_messages}
+                try:
+                    await consumer.store_offsets(
+                        [TopicPartition(topic, partition, offset) for (topic, partition), offset in next_offsets.items()]
+                    )
+                except KafkaError as ex:
+                    # e.g. the partition was revoked by a rebalance after consume(), the new owner reads it again
+                    LOG.warning("Failed to store offsets for %s: %s", internal_name, ex)
 
             KarapaceBase.r(content_type=content_type, body=response)
 
@@ -702,6 +737,51 @@ class ConsumerManager:
         return deserialize_strict
 
     @staticmethod
+    def _record_location_fields(msg) -> dict:
+        """Topic/partition/offset for error responses so clients can seek past a bad record."""
+        fields: dict = {}
+        topic = msg.topic()
+        partition = msg.partition()
+        offset = msg.offset()
+        if topic is not None:
+            fields["topic"] = topic
+        if partition is not None:
+            fields["partition"] = partition
+        if offset is not None and offset >= 0:
+            fields["offset"] = offset
+        return fields
+
+    @staticmethod
+    def _first_offsets_by_partition(messages) -> dict[tuple[str, int], int]:
+        seeks: dict[tuple[str, int], int] = {}
+        for message in messages:
+            topic = message.topic()
+            partition = message.partition()
+            offset = message.offset()
+            if topic is None or partition is None or offset is None or offset < 0:
+                continue
+            seeks.setdefault((topic, partition), offset)
+        return seeks
+
+    async def _rewind_messages(self, consumer, messages, content_type: str) -> None:
+        """Seek each partition back to its first unreturned offset so records can be redelivered.
+
+        A rebalance that revoked the partition is logged and ignored; any other seek failure
+        fails the request because the rest of the batch would otherwise be skipped.
+        """
+        for (topic, partition), offset in self._first_offsets_by_partition(messages).items():
+            try:
+                await consumer.seek(TopicPartition(topic, partition, offset))
+            except IllegalStateError as ex:
+                # Partition likely revoked; the new owner will read these again
+                LOG.warning("Failed to rewind %s[%d] to %d after rebalance: %s", topic, partition, offset, ex)
+            except KafkaError as ex:
+                KarapaceBase.internal_error(
+                    message=f"Failed to rewind {topic}[{partition}] to {offset}: {ex}",
+                    content_type=content_type,
+                )
+
+    @staticmethod
     def _header_bytes(msg) -> int:
         # Raw header size for the max_bytes budget; never raises so it can't break a fetch.
         try:
@@ -744,6 +824,7 @@ class ConsumerManager:
                     message=f"key deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             try:
                 value = deserialize_value_func(msg.value())
@@ -752,6 +833,7 @@ class ConsumerManager:
                     message=f"value deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             # headers key only present when the record actually has them (unchanged shape otherwise)
             headers = self._encode_headers(msg)
@@ -781,6 +863,7 @@ class ConsumerManager:
                     message=f"key deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             try:
                 value = await deserialize_value_func(msg.value())
@@ -789,6 +872,7 @@ class ConsumerManager:
                     message=f"value deserialization error for format {request_format}: {e}",
                     sub_code=RESTErrorCodes.HTTP_UNPROCESSABLE_ENTITY.value,
                     content_type=content_type,
+                    **self._record_location_fields(msg),
                 )
             # headers key only present when the record actually has them (unchanged shape otherwise)
             headers = self._encode_headers(msg)

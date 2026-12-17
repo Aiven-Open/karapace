@@ -94,6 +94,12 @@ class KafkaConsumer(_KafkaConfigMixin, Consumer):
         except KafkaException as exc:
             raise_from_kafkaexception(exc)
 
+    def store_offsets(self, offsets: list[TopicPartition]) -> None:  # type: ignore[override]
+        try:
+            super().store_offsets(offsets=offsets)
+        except KafkaException as exc:
+            raise_from_kafkaexception(exc)
+
     def committed(self, partitions: list[TopicPartition], timeout: float | None = None) -> list[TopicPartition]:
         try:
             if timeout is not None:
@@ -261,6 +267,10 @@ class AsyncKafkaConsumer:
     ) -> list[TopicPartition] | None:
         assert self.consumer is not None, self._START_ERROR
         return await self._run_in_executor(self.consumer.commit, message, offsets)
+
+    async def store_offsets(self, offsets: list[TopicPartition]) -> None:
+        assert self.consumer is not None, self._START_ERROR
+        return await self._run_in_executor(self.consumer.store_offsets, offsets)
 
     async def committed(self, partitions: list[TopicPartition], timeout: float | None = None) -> list[TopicPartition]:
         assert self.consumer is not None, self._START_ERROR
