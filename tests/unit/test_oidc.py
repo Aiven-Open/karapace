@@ -404,6 +404,7 @@ def _build_app_with_middleware(
     monkeypatch.setattr(OIDCTokenValidator, "authorize_request", _fake_authorize)
 
     middlewares_mod.setup_middlewares(app=app, config=config)
+    app.state.schema_reader = SimpleNamespace(initial_load_completed=True)
     return TestClient(app, raise_server_exceptions=False)
 
 

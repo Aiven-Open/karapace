@@ -35,6 +35,10 @@ class ForwardClient:
         }
     )
 
+    # Only these primary response headers are passed on to the client when the primary answers with an
+    # error. `Retry-After` is sent by a primary that is still loading schemas, and clients need it.
+    _ERROR_HEADERS_TO_PROPAGATE: frozenset[str] = frozenset({"retry-after"})
+
     def __init__(self, config: Config) -> None:
         self.advertised_protocol = config.advertised_protocol
         self._forward_client: aiohttp.ClientSession = aiohttp.ClientSession(headers={"User-Agent": self.USER_AGENT})
@@ -60,7 +64,7 @@ class ForwardClient:
         *,
         request: Request,
         primary_url: str,
-    ) -> tuple[int, str]:
+    ) -> tuple[int, str, dict[str, str]]:
         LOG.info("Forwarding %s request to remote url: %r since we're not the master", request.method, request.url)
         timeout = 60.0
         func = getattr(self._forward_client, request.method.lower())
@@ -85,7 +89,12 @@ class ForwardClient:
                         forward_url,
                         response_body,
                     )
-                return (response_status, response_body)
+                propagated_headers = {
+                    name: value
+                    for name, value in response.headers.items()
+                    if name.lower() in self._ERROR_HEADERS_TO_PROPAGATE
+                }
+                return (response_status, response_body, propagated_headers)
 
     @overload
     async def forward_request_remote(
@@ -112,7 +121,9 @@ class ForwardClient:
         primary_url: str,
         response_type: type[BaseModelResponse] | type[SimpleTypeResponse],
     ) -> BaseModelResponse | SimpleTypeResponse:
-        response_status, body = await self._forward_request_remote(request=request, primary_url=primary_url)
+        response_status, body, propagated_headers = await self._forward_request_remote(
+            request=request, primary_url=primary_url
+        )
 
         # Check if the response is an error (4xx or 5xx status codes)
         if response_status >= 400:
@@ -127,6 +138,7 @@ class ForwardClient:
                         "error_code": error_code,
                         "message": error_message,
                     },
+                    headers=propagated_headers or None,
                 )
             except (ValueError, TypeError):
                 # If we can't parse the error response, raise a generic error
@@ -136,6 +148,7 @@ class ForwardClient:
                         "error_code": response_status,
                         "message": body if body else "Unknown error",
                     },
+                    headers=propagated_headers or None,
                 )
 
         # Parse successful response

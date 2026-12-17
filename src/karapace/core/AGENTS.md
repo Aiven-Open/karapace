@@ -82,7 +82,7 @@ All env vars are prefixed `KARAPACE_`. The OIDC fields live on `Config`:
 ## Other notable modules in `core/`
 
 - `schema_registry.py` → `KarapaceSchemaRegistry`: schema CRUD + compatibility checks.
-- `schema_reader.py` → `KafkaSchemaReader`: consumer of the `_schemas` Kafka topic.
+- `schema_reader.py` → `KafkaSchemaReader`: consumer of the `_schemas` Kafka topic. `ready()` is reset by rebalances and master transitions; `initial_load_completed` is set once, on the first catch-up after startup, and never reset.
 - `in_memory_database.py` → `InMemoryDatabase`: in-memory schema store fed by `KafkaSchemaReader`.
 - `coordinator/` → master election via Kafka consumer groups (only the master handles writes).
 - `compatibility/` → Avro / JSON Schema / Protobuf compatibility logic.
