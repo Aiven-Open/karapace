@@ -50,6 +50,7 @@ hostname
 keystore
 librdkafka
 librdkafka's
+liveness
 lookup
 lookups
 retriable
@@ -65,6 +66,7 @@ pnpm
 protoc
 rdkafka
 rebase
+rebalances
 runtime
 serialize
 serialization

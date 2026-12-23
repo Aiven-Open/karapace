@@ -52,7 +52,11 @@ from tests.integration.utils.process import stop_process, wait_for_port_subproce
 from tests.integration.utils.rest_client import RetryRestClient
 from tests.integration.utils.synchronization import lock_path_for
 from tests.integration.utils.zookeeper import configure_and_start_zk
-from tests.utils import repeat_until_master_is_available, repeat_until_successful_request
+from tests.utils import (
+    repeat_until_initial_load_completed,
+    repeat_until_master_is_available,
+    repeat_until_successful_request,
+)
 
 REPOSITORY_DIR = pathlib.Path(__file__).parent.parent.parent.absolute()
 RUNTIME_DIR = REPOSITORY_DIR / "runtime"
@@ -579,6 +583,8 @@ async def fixture_registry_async_client(
     )
 
     try:
+        # the schema endpoints answer 503 until the initial load completes
+        await repeat_until_initial_load_completed(client)
         # wait until the server is listening, otherwise the tests may fail
         await repeat_until_successful_request(
             client.get,
@@ -666,6 +672,8 @@ async def fixture_registry_async_client_tls(
     )
 
     try:
+        # the schema endpoints answer 503 until the initial load completes
+        await repeat_until_initial_load_completed(client)
         # wait until the server is listening, otherwise the tests may fail
         await repeat_until_successful_request(
             client.get,
@@ -722,6 +730,8 @@ async def fixture_registry_async_client_auth(
     )
 
     try:
+        # the schema endpoints answer 503 until the initial load completes
+        await repeat_until_initial_load_completed(client)
         # wait until the server is listening, otherwise the tests may fail
         await repeat_until_successful_request(
             client.get,
@@ -801,6 +811,8 @@ async def fixture_registry_async_client_custom_client_id(
         client = Client(server_uri=servers[0].endpoint.to_url())
 
         try:
+            # the schema endpoints answer 503 until the initial load completes
+            await repeat_until_initial_load_completed(client)
             await repeat_until_successful_request(
                 client.get,
                 "subjects",

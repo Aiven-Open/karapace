@@ -29,7 +29,7 @@ import logging
 @asynccontextmanager
 @inject
 async def karapace_schema_registry_lifespan(
-    _: FastAPI,
+    app: FastAPI,
     forward_client: ForwardClient = Depends(Provide[SchemaRegistryContainer.karapace_container.forward_client]),
     stats: StatsClient = Depends(Provide[MetricsContainer.stats]),
     schema_registry: KarapaceSchemaRegistry = Depends(Provide[SchemaRegistryContainer.schema_registry]),
@@ -37,6 +37,8 @@ async def karapace_schema_registry_lifespan(
 ) -> AsyncGenerator[None, None]:
     try:
         await schema_registry.start()
+        # Read by the initial load gate middleware, see `setup_middlewares`.
+        app.state.schema_reader = schema_registry.schema_reader
         await authorizer.start(stats=stats)
 
         yield

@@ -5,17 +5,22 @@ See LICENSE for details
 
 from __future__ import annotations
 
+import enum
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager
 from dataclasses import dataclass
-import enum
 from pathlib import Path
 
 from karapace.core.client import Client
 from karapace.core.config import Config
 from tests.integration.utils.network import allocate_port
 from tests.integration.utils.process import stop_process, wait_for_port_subprocess
-from tests.utils import new_random_name, popen_karapace_all, repeat_until_master_is_available
+from tests.utils import (
+    new_random_name,
+    popen_karapace_all,
+    repeat_until_initial_load_completed,
+    repeat_until_master_is_available,
+)
 
 
 @dataclass(frozen=True)
@@ -113,10 +118,23 @@ async def start_schema_registry_cluster(
         yield all_registries
 
 
+async def wait_for_schema_registry_initial_load(
+    registry_instances: list[RegistryDescription], server_ca: str | None
+) -> None:
+    for registry in registry_instances:
+        client = Client(server_uri=registry.endpoint.to_url(), server_ca=server_ca)
+        try:
+            await repeat_until_initial_load_completed(client)
+        finally:
+            await client.close()
+
+
 @asynccontextmanager
 async def after_master_is_available(
     registry_instances: list[RegistryDescription], server_ca: str | None
 ) -> AsyncIterator[None]:
+    await wait_for_schema_registry_initial_load(registry_instances, server_ca)
+
     client = Client(
         server_uri=registry_instances[0].endpoint.to_url(),
         server_ca=server_ca,

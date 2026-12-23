@@ -292,7 +292,7 @@ async def test_forward_request_with_error_response(forward_client: ForwardClient
     # Mock _forward_request_remote to return error status and body directly
     # This bypasses the aiohttp complexity and tests the error handling logic
     error_body = '{"error_code": 409, "message": "Incompatible schema, compatibility_mode=BACKWARD. Incompatibilities: n_current_date"}'
-    forward_client._forward_request_remote = AsyncMock(return_value=(409, error_body))
+    forward_client._forward_request_remote = AsyncMock(return_value=(409, error_body, {}))
 
     with pytest.raises(HTTPException) as exc_info:
         await forward_client.forward_request_remote(
@@ -304,3 +304,44 @@ async def test_forward_request_with_error_response(forward_client: ForwardClient
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail["error_code"] == 409
     assert "Incompatible schema" in exc_info.value.detail["message"]
+
+
+async def test_forward_request_error_keeps_retry_after(forward_client: ForwardClient) -> None:
+    """A primary that is still loading schemas sends Retry-After. The follower must pass it on."""
+    mock_request = Mock(spec=Request)
+    mock_request.method = "POST"
+    mock_request.headers = Headers()
+    mock_request.url = Mock(path="/subjects/s/versions", query="")
+    mock_request.body = AsyncMock(return_value=b"{}")
+
+    mock_response = AsyncMock()
+    mock_response.status = 503
+    mock_response.text.return_value = '{"error_code": 50301, "message": "Schema Registry is loading schemas, retry later."}'
+    headers = MutableHeaders()
+    headers["Content-Type"] = "application/json"
+    headers["Retry-After"] = "1"
+    headers["Server"] = "should-not-be-forwarded"
+    mock_response.headers = headers
+
+    mock_post_func = Mock()
+
+    async def mock_aenter(_) -> Mock:
+        return mock_response
+
+    async def mock_aexit(_, __, ___, ____) -> None:
+        return
+
+    mock_post_func.__aenter__ = mock_aenter
+    mock_post_func.__aexit__ = mock_aexit
+    forward_client._forward_client.post.return_value = mock_post_func
+
+    with pytest.raises(HTTPException) as exc_info:
+        await forward_client.forward_request_remote(
+            request=mock_request,
+            primary_url="test-url",
+            response_type=TestResponse,
+        )
+
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.detail["error_code"] == 50301
+    assert exc_info.value.headers == {"retry-after": "1"}
