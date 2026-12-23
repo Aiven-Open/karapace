@@ -996,6 +996,9 @@ comparison, so they are evaluated correctly and are interchangeable across draft
   ``additionalItems``
 * ``dependentRequired`` is treated as the string-array form of ``dependencies``
 
+``prefixItems``, ``dependentRequired`` and ``dependentSchemas`` are ignored when the draft of the schema does not define
+them, as they are when validating data. This includes schemas without ``$schema``, which default to Draft-7.
+
 Examples of backward-compatible evolutions (a new schema can read data written with the old one):
 
 * Widening a numeric range (lowering ``minimum`` or raising ``maximum``)

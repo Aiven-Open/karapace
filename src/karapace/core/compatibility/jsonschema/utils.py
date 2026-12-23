@@ -20,6 +20,10 @@ DEFS = "$defs"
 DEFINITIONS = "definitions"
 DEPENDENT_REQUIRED = "dependentRequired"
 
+# Newer-draft keywords the compatibility engine evaluates. A draft that does not define one of them
+# must ignore it, and its metaschema does not validate the value, which can then be anything.
+_DRAFT_SPECIFIC_KEYWORDS = frozenset({PREFIX_ITEMS, DEPENDENT_REQUIRED, Keyword.DEPENDENT_SCHEMAS.value})
+
 # Keywords the compatibility engine cannot yet evaluate. Their presence makes a Draft-7-shaped
 # comparison unreliable, so compatibility checking fails closed rather than returning a possibly
 # wrong verdict.
@@ -44,6 +48,7 @@ _NAME_KEYED_MAP_KEYWORDS = frozenset(
         "patternProperties",
         "$defs",
         "definitions",
+        "dependencies",
         "dependentSchemas",
         "dependentRequired",
     }
@@ -75,12 +80,24 @@ def _resolver_of(validator: JsonSchemaValidator) -> Any:
         return validator.resolver
 
 
-def normalize_schema_rec(validator: JsonSchemaValidator, original_schema: Any) -> Any:
+def _is_ignored_by_draft(validator: JsonSchemaValidator, keyword: str) -> bool:
+    return keyword in _DRAFT_SPECIFIC_KEYWORDS and keyword not in validator.VALIDATORS
+
+
+def normalize_schema_rec(validator: JsonSchemaValidator, original_schema: Any, is_name_map: bool = False) -> Any:
+    """Resolve references and rewrite `original_schema` to the canonical form.
+
+    `is_name_map` is True when the keys of `original_schema` are names chosen by the schema author
+    (e.g. the value of `properties`), not keywords.
+    """
     if isinstance(original_schema, (bool, str, float, int)) or original_schema is None:
         return original_schema
 
     normalized: Any
-    if isinstance(original_schema, dict):
+    if isinstance(original_schema, dict) and is_name_map:
+        normalized = {name: normalize_schema_rec(validator, value) for name, value in original_schema.items()}
+
+    elif isinstance(original_schema, dict):
         scope = validator.ID_OF(original_schema)
         resolver = _resolver_of(validator)
         ref = original_schema.get(Keyword.REF.value)
@@ -96,7 +113,16 @@ def normalize_schema_rec(validator: JsonSchemaValidator, original_schema: Any) -
             resolver.pop_scope()
         else:
             normalized.update(
-                (keyword, normalize_schema_rec(validator, original_schema[keyword])) for keyword in original_schema
+                (
+                    keyword,
+                    normalize_schema_rec(
+                        validator,
+                        original_schema[keyword],
+                        is_name_map=keyword in _NAME_KEYED_MAP_KEYWORDS,
+                    ),
+                )
+                for keyword in original_schema
+                if not _is_ignored_by_draft(validator, keyword)
             )
 
         if scope:

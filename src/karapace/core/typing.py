@@ -33,6 +33,7 @@ class JsonSchemaValidator(Protocol):
     """
 
     schema: Any
+    VALIDATORS: Mapping[Any, Any]
 
     @staticmethod
     def ID_OF(contents: Any) -> str | None: ...
