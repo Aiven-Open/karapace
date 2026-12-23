@@ -37,9 +37,7 @@ def configure_logging(*, config: Config) -> None:
 def log_config_without_secrets(config: Config) -> None:
     config_without_secrets = {}
     for key, value in config.dict().items():
-        if "password" in key:
-            value = "****"
-        elif "keyfile" in key:
+        if "password" in key or "keyfile" in key or key in ("sasl_oauth_token", "sentry"):
             value = "****"
         config_without_secrets[key] = value
     logging.log(logging.DEBUG, "Config %r", config_without_secrets)
