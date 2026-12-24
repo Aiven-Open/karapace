@@ -174,7 +174,9 @@ cli: start-karapace-docker-resources
 		0.0.0.0 \
 		::1 \
 		karapace-schema-registry \
-		karapace-schema-registry-follower
+		karapace-schema-registry-follower \
+		karapace-schema-registry-authn-only \
+		karapace-schema-registry-oidc
 	$(KARAPACE_CLI) mkcert -install
 
 .PHONY:  curl-sr-https

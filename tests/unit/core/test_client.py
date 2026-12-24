@@ -37,9 +37,9 @@ class TestResult:
 
 
 class TestClientConstruction:
-    def test_ssl_mode_is_false_when_no_server_ca_is_provided(self) -> None:
+    def test_certificates_are_verified_when_no_server_ca_is_provided(self) -> None:
         client = Client(server_uri="http://example.com")
-        assert client.ssl_mode is False
+        assert client.ssl_mode is True
 
     def test_ssl_mode_loads_ca_when_server_ca_set(self, tmp_path) -> None:
         # The CA file content doesn't matter for the branch under test —
@@ -189,9 +189,9 @@ class TestHTTPMethods:
         result = await client.get("subjects")
         assert result.status_code == 200
         assert result.json() == {"subjects": ["a"]}
-        # path_for resolved to the absolute URL, ssl_mode was forwarded as False.
+        # path_for resolved to the absolute URL, ssl_mode was forwarded as True.
         assert session.get.call_args.args == ("http://example.com/subjects",)
-        assert session.get.call_args.kwargs["ssl"] is False
+        assert session.get.call_args.kwargs["ssl"] is True
 
     async def test_get_can_return_raw_text_when_json_response_is_false(self) -> None:
         client, _ = _make_client_with_session("get", _make_aiohttp_response(200, text_payload="raw body"))
