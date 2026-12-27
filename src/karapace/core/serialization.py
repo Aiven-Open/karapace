@@ -333,6 +333,13 @@ def get_subject_name(
     return naming_strategy(topic_name, record_name, subject_type)
 
 
+class _SerializerCache:
+    def __init__(self) -> None:
+        self.ids_to_schemas: dict[int, TypedSchema] = {}
+        self.ids_to_subjects: MutableMapping[int, list[Subject]] = TTLCache(maxsize=10000, ttl=600)
+        self.schemas_to_ids: dict[str, SchemaId] = {}
+
+
 class SchemaRegistrySerializer:
     def __init__(
         self,
@@ -355,9 +362,34 @@ class SchemaRegistrySerializer:
         else:
             registry_client = SchemaRegistryClient(registry_url, session_auth=session_auth, cache_maxsize=cache_maxsize)
         self.registry_client: SchemaRegistryClient | None = registry_client
-        self.ids_to_schemas: dict[int, TypedSchema] = {}
-        self.ids_to_subjects: MutableMapping[int, list[Subject]] = TTLCache(maxsize=10000, ttl=600)
-        self.schemas_to_ids: dict[str, SchemaId] = {}
+        self._default_cache = _SerializerCache()
+        self._context_cache: contextvars.ContextVar[tuple[str, _SerializerCache] | None] = contextvars.ContextVar(
+            "serializer_cache", default=None
+        )
+
+    def _cache(self) -> _SerializerCache:
+        # Keep forwarded credentials out of the shared cache. A context can be
+        # inherited by a child task or reused with a different Authorization.
+        fingerprint = _token_fingerprint()
+        if not fingerprint:
+            return self._default_cache
+        current = self._context_cache.get()
+        if current is None or current[0] != fingerprint:
+            current = (fingerprint, _SerializerCache())
+            self._context_cache.set(current)
+        return current[1]
+
+    @property
+    def ids_to_schemas(self) -> dict[int, TypedSchema]:
+        return self._cache().ids_to_schemas
+
+    @property
+    def ids_to_subjects(self) -> MutableMapping[int, list[Subject]]:
+        return self._cache().ids_to_subjects
+
+    @property
+    def schemas_to_ids(self) -> dict[str, SchemaId]:
+        return self._cache().schemas_to_ids
 
     async def close(self) -> None:
         if self.registry_client:
