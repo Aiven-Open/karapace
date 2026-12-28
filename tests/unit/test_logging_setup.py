@@ -10,7 +10,7 @@ import pytest
 from _pytest.logging import LogCaptureFixture
 
 from karapace.core.container import KarapaceContainer
-from karapace.core.logging_setup import configure_logging
+from karapace.core.logging_setup import configure_logging, log_config_without_secrets
 
 
 def test_configure_logging_stdout_handler(caplog: LogCaptureFixture, karapace_container: KarapaceContainer) -> None:
@@ -74,3 +74,22 @@ def test_configure_logging_unknown_handler(caplog: LogCaptureFixture, karapace_c
                 assert log.name == "karapace.core.logging_setup"
                 assert log.levelname == "WARNING"
                 assert log.message == "Log handler unknown not recognized, root handler not set."
+
+
+def test_log_config_without_secrets_masks_credentials(
+    caplog: LogCaptureFixture, karapace_container: KarapaceContainer
+) -> None:
+    config = karapace_container.config().set_config_defaults(
+        {
+            "sasl_plain_password": "plain-secret",
+            "ssl_keyfile": "/keyfile-secret",
+            "sasl_oauth_token": "oauth-secret",
+            "sentry": {"dsn": "https://sentry-secret@sentry.example.com/1"},
+            "client_id": "visible-client-id",
+        }
+    )
+    with caplog.at_level(logging.DEBUG):
+        log_config_without_secrets(config=config)
+
+    assert "secret" not in caplog.text
+    assert "visible-client-id" in caplog.text
