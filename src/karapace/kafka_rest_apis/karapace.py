@@ -55,19 +55,19 @@ class KarapaceBase(RestApp):
         )
 
     @staticmethod
-    def internal_error(message: str, content_type: str) -> NoReturn:
+    def internal_error(message: str, content_type: str, **extra) -> NoReturn:
         KarapaceBase.r(
             content_type=content_type,
             status=HTTPStatus.INTERNAL_SERVER_ERROR,
-            body={"message": message, "error_code": HTTPStatus.INTERNAL_SERVER_ERROR.value},
+            body={"message": message, "error_code": HTTPStatus.INTERNAL_SERVER_ERROR.value, **extra},
         )
 
     @staticmethod
-    def unprocessable_entity(message: str, sub_code: int, content_type: str) -> NoReturn:
+    def unprocessable_entity(message: str, sub_code: int, content_type: str, **extra) -> NoReturn:
         KarapaceBase.r(
             content_type=content_type,
             status=HTTPStatus.UNPROCESSABLE_ENTITY,
-            body={"message": message, "error_code": sub_code},
+            body={"message": message, "error_code": sub_code, **extra},
         )
 
     @staticmethod
