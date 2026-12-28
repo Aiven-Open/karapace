@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from karapace.api.controller import KarapaceSchemaRegistryController
 from karapace.api.routers.errors import SchemaErrorCodes
 from karapace.api.routers.requests import CompatibilityRequest, SchemaRequest
+from karapace.core.compatibility import CompatibilityModes
 from karapace.core.config import Config
 from karapace.core.errors import (
     ImportConflict,
@@ -535,6 +536,62 @@ async def test_compatibility_check_internal_error_on_invalid_mode() -> None:
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail["error_code"] == SchemaErrorCodes.HTTP_INTERNAL_SERVER_ERROR.value
+
+
+# ---- compatibility_check: no version to compare with ----
+
+
+def _registry_without_versions(error: type[Exception], mode: CompatibilityModes) -> MagicMock:
+    registry = MagicMock()
+    registry.get_compatibility_mode.return_value = mode
+    registry.resolve_references.return_value = (None, None)
+    registry.subject_version_get.side_effect = error
+    return registry
+
+
+@pytest.mark.parametrize("mode", [CompatibilityModes.BACKWARD, CompatibilityModes.BACKWARD_TRANSITIVE])
+@pytest.mark.parametrize("error", [SubjectNotFoundException, SchemasNotFoundException])
+async def test_compatibility_check_latest_is_compatible_without_versions(
+    error: type[Exception], mode: CompatibilityModes
+) -> None:
+    ctrl = _controller(_registry_without_versions(error, mode))
+
+    response = await ctrl.compatibility_check(
+        subject=Subject("s"),
+        schema_request=_schema_request(schema='"int"'),
+        version="latest",
+    )
+
+    assert response.is_compatible is True
+
+
+@pytest.mark.parametrize("error", [SubjectNotFoundException, SchemasNotFoundException, VersionNotFoundException])
+async def test_compatibility_check_explicit_version_not_found(error: type[Exception]) -> None:
+    ctrl = _controller(_registry_without_versions(error, CompatibilityModes.BACKWARD))
+
+    with pytest.raises(HTTPException) as exc_info:
+        await ctrl.compatibility_check(
+            subject=Subject("s"),
+            schema_request=_schema_request(schema='"int"'),
+            version="1",
+        )
+
+    assert exc_info.value.status_code == 404
+    assert exc_info.value.detail["error_code"] == SchemaErrorCodes.VERSION_NOT_FOUND.value
+
+
+async def test_compatibility_check_latest_rejects_invalid_schema_without_versions() -> None:
+    ctrl = _controller(_registry_without_versions(SubjectNotFoundException, CompatibilityModes.BACKWARD))
+
+    with pytest.raises(HTTPException) as exc_info:
+        await ctrl.compatibility_check(
+            subject=Subject("s"),
+            schema_request=_schema_request(schema="{}"),
+            version="latest",
+        )
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail["error_code"] == SchemaErrorCodes.INVALID_SCHEMA.value
 
 
 # ---- get_subject_mode ----

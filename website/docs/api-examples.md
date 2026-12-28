@@ -95,6 +95,8 @@ curl -X POST -H "Content-Type: application/vnd.schemaregistry.v1+json" \
 If the subject's compatibility mode is transitive (`BACKWARD_TRANSITIVE`,
 `FORWARD_TRANSITIVE` or `FULL_TRANSITIVE`), compatibility is checked not only against the
 latest schema but also against all previous schemas.
+
+If the subject does not exist or has no schemas, any valid schema is compatible with `latest`.
 :::
 
 Get the current global backwards compatibility setting:

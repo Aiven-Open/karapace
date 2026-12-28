@@ -197,27 +197,27 @@ async def _set_compatibility_mode(registry_async_client: Client, subject: Subjec
         # A new schema and no baseline schemas
         # Non-transitive mode
         #   --> No incompatibilities are found
-        #   --> Status code is 404 because `latest` version to check against does not exists
+        #   --> The schema is compatible because there is no `latest` version to check against
         SchemaCompatibilityTestCase(
             test_name="case6",
             compatibility_mode="BACKWARD",
             register_baseline_schemas=_register_no_baseline_schemas,
             new_schema=json.dumps(schema_int),
-            expected_is_compatible=None,
-            expected_status_code=404,
+            expected_is_compatible=True,
+            expected_status_code=200,
             expected_incompatibilities=None,
         ),
         # Case 7
         # Same as previous case, but in non-transitive mode
         #   --> No incompatibilities are found
-        #   --> Status code is 404 because `latest` version to check against does not exists
+        #   --> The schema is compatible because there is no `latest` version to check against
         SchemaCompatibilityTestCase(
             test_name="case7",
             compatibility_mode="BACKWARD_TRANSITIVE",
             register_baseline_schemas=_register_no_baseline_schemas,
             new_schema=json.dumps(schema_int),
-            expected_is_compatible=None,
-            expected_status_code=404,
+            expected_is_compatible=True,
+            expected_status_code=200,
             expected_incompatibilities=None,
         ),
     ],

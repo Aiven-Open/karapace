@@ -141,6 +141,8 @@ class KarapaceSchemaRegistryController:
 
         new_schema = self.get_new_schema(schema_request=schema_request)
         old_schema = self.get_old_schema(subject, Versioner.V(version))  # , content_type)
+        if old_schema is None:
+            return CompatibilityCheckResponse(is_compatible=True)
         if compatibility_mode.is_transitive():
             # Ignore the schema version provided in the rest api call (`version`)
             # Instead check against all previous versions (including `version` if existing)
@@ -1070,13 +1072,16 @@ class KarapaceSchemaRegistryController:
                 },
             ) from exc
 
-    def get_old_schema(self, subject: Subject, version: Version) -> ParsedTypedSchema:
+    def get_old_schema(self, subject: Subject, version: Version) -> ParsedTypedSchema | None:
+        """Returns None if the latest version is requested but the subject has no versions"""
         old: JsonObject | None = None
         try:
             old = self.schema_registry.subject_version_get(subject=subject, version=version)
         except InvalidVersion:
             self._invalid_version(version.value)
         except (VersionNotFoundException, SchemasNotFoundException, SubjectNotFoundException) as exc:
+            if version.is_latest:
+                return None
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail={
