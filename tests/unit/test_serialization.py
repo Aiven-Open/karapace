@@ -34,7 +34,7 @@ from karapace.core.serialization import (
     sr_authorization_ctx,
     write_value,
 )
-from karapace.core.typing import NameStrategy, Subject, SubjectType
+from karapace.core.typing import NameStrategy, SchemaId, Subject, SubjectType
 from tests.utils import schema_avro_json, test_objects_avro
 
 log = logging.getLogger(__name__)
@@ -177,6 +177,28 @@ async def make_ser_deser(
     await serializer.registry_client.close()
     serializer.registry_client = mock_client
     return serializer
+
+
+async def test_serializer_cache_follows_authorization(
+    karapace_container: KarapaceContainer, reset_sr_authorization_ctx
+) -> None:
+    schema = ValidatedTypedSchema.parse(SchemaType.AVRO, schema_avro_json)
+    client = AsyncMock()
+    client.get_schema_for_id.return_value = (schema, [Subject("top")])
+    client.post_new_schema.return_value = 1
+    serializer = await make_ser_deser(karapace_container, client)
+
+    for calls, authorization in enumerate((None, "Bearer first", "Bearer second"), start=1):
+        sr_authorization_ctx.set(authorization)
+        for _ in range(2):
+            assert await serializer.upsert_id_for_schema(schema, "top") == 1
+            assert await serializer.get_schema_for_id(SchemaId(1)) == (schema, [Subject("top")])
+        assert client.post_new_schema.await_count == calls
+        assert client.get_schema_for_id.await_count == calls
+
+    sr_authorization_ctx.set(None)
+    await serializer.get_schema_for_id(SchemaId(1))
+    assert client.get_schema_for_id.await_count == 3
 
 
 async def test_happy_flow(karapace_container: KarapaceContainer):
