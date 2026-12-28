@@ -639,6 +639,10 @@ Keys to take special care are the ones needed to configure Kafka and advertised_
    * - ``ssl_cafile``
      - ``/path/to/cafile``
      - Used when ``security_protocol`` is set to SSL, the path to the SSL CA certificate.
+   * - ``ssl_check_hostname``
+     - ``true``
+     - Verify that the Kafka broker hostname matches its TLS certificate. Setting this to ``false`` disables
+       hostname verification but does not disable certificate trust-chain verification.
    * - ``ssl_certfile``
      - ``/path/to/certfile``
      - Used when ``security_protocol`` is set to SSL, the path to the SSL certfile.

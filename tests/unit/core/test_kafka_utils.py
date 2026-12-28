@@ -54,6 +54,7 @@ def test_kafka_admin_from_config_passes_all_kwargs(admin_cls: MagicMock) -> None
         sasl_mechanism="PLAIN",
         sasl_plain_username="user",
         sasl_plain_password="pass",
+        ssl_check_hostname=True,
         ssl_cafile="/tmp/ca",
         ssl_certfile="/tmp/cert",
         ssl_keyfile="/tmp/key",

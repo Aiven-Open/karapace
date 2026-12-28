@@ -102,6 +102,7 @@ class KafkaClientParams(TypedDict, total=False):
     security_protocol: str | None
     socket_timeout_ms: int | None
     ssl_cafile: str | None
+    ssl_check_hostname: bool
     ssl_certfile: str | None
     ssl_crlfile: str | None
     ssl_keyfile: str | None
@@ -160,6 +161,7 @@ class _KafkaConfigMixin:
             "security.protocol": params.get("security_protocol"),
             "socket.timeout.ms": params.get("socket_timeout_ms"),
             "ssl.ca.location": params.get("ssl_cafile"),
+            "ssl.endpoint.identification.algorithm": "https" if params.get("ssl_check_hostname", True) else "none",
             "ssl.certificate.location": params.get("ssl_certfile"),
             "ssl.crl.location": params.get("ssl_crlfile"),
             "ssl.key.location": params.get("ssl_keyfile"),

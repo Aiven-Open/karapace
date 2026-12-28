@@ -112,30 +112,36 @@ def _rest_proxy_admin(config: Config) -> None:
     ],
 )
 @pytest.mark.parametrize("debug", [None, DEBUG])
-def test_sync_clients_get_librdkafka_debug(
+def test_sync_clients_get_librdkafka_settings(
     client_cls_path: str, create_client: Callable[[Config], None], debug: str | None
 ) -> None:
     with patch(client_cls_path) as client_cls:
-        create_client(Config(librdkafka_debug=debug))
+        create_client(Config(librdkafka_debug=debug, ssl_check_hostname=False))
 
     assert client_cls.call_args.kwargs["debug"] == debug
+    assert client_cls.call_args.kwargs["ssl_check_hostname"] is False
 
 
 @pytest.mark.parametrize("debug", [None, DEBUG])
-async def test_rest_proxy_producer_gets_librdkafka_debug(debug: str | None) -> None:
+async def test_rest_proxy_producer_gets_librdkafka_settings(debug: str | None) -> None:
     with patch("karapace.kafka_rest_apis.KafkaAdminClient"):
-        proxy = UserRestProxy(Config(librdkafka_debug=debug), 1, MagicMock(spec=SchemaRegistrySerializer))
+        proxy = UserRestProxy(
+            Config(librdkafka_debug=debug, ssl_check_hostname=False), 1, MagicMock(spec=SchemaRegistrySerializer)
+        )
 
     with patch("karapace.kafka_rest_apis.AsyncKafkaProducer") as producer_cls:
         producer_cls.return_value.start = AsyncMock()
         await proxy._maybe_create_async_producer()
 
     assert producer_cls.call_args.kwargs["debug"] == debug
+    assert producer_cls.call_args.kwargs["ssl_check_hostname"] is False
 
 
 @pytest.mark.parametrize("debug", [None, DEBUG])
-async def test_rest_proxy_consumer_gets_librdkafka_debug(debug: str | None) -> None:
-    manager = ConsumerManager(Config(librdkafka_debug=debug), MagicMock(spec=SchemaRegistrySerializer))
+async def test_rest_proxy_consumer_gets_librdkafka_settings(debug: str | None) -> None:
+    manager = ConsumerManager(
+        Config(librdkafka_debug=debug, ssl_check_hostname=False), MagicMock(spec=SchemaRegistrySerializer)
+    )
     request_data = {"auto.offset.reset": "earliest", "auto.commit.enable": False, "consumer.request.timeout.ms": 1000}
 
     with patch("karapace.kafka_rest_apis.consumer_manager.AsyncKafkaConsumer") as consumer_cls:
@@ -143,3 +149,4 @@ async def test_rest_proxy_consumer_gets_librdkafka_debug(debug: str | None) -> N
         await manager.create_kafka_consumer(1, "group", "client", request_data)
 
     assert consumer_cls.call_args.kwargs["debug"] == debug
+    assert consumer_cls.call_args.kwargs["ssl_check_hostname"] is False
