@@ -6,6 +6,7 @@ See LICENSE for details
 from __future__ import annotations
 
 from collections.abc import Sequence
+from google.protobuf.message import DecodeError
 from karapace.core.errors import InvalidSchema
 from karapace.core.protobuf.enum_constant_element import EnumConstantElement
 from karapace.core.protobuf.enum_element import EnumElement
@@ -180,7 +181,11 @@ def _deserialize_options(options: Any) -> list[OptionElement]:
 def deserialize(schema_b64: str) -> ProtoFileElement:
     serialized_pb = base64.b64decode(schema_b64, validate=True)
     proto = google.protobuf.descriptor_pb2.FileDescriptorProto()
-    proto.ParseFromString(serialized_pb)
+    try:
+        proto.ParseFromString(serialized_pb)
+    except DecodeError as e:
+        # No .proto text is valid base64, so there is no point in trying the text parser.
+        raise InvalidSchema("Schema is valid base64 but not a serialized FileDescriptorProto") from e
     imports: list[TypeName] = []
     public_imports: list[TypeName] = []
     for index, dep in enumerate(proto.dependency):

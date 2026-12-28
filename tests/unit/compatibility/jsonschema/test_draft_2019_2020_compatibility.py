@@ -199,6 +199,50 @@ class TestNoDraft7Regression:
         assert _is_compatible(reader=reader, writer=writer)
 
 
+class TestKeywordsUnknownToTheDraft:
+    """A keyword the declared draft does not define is ignored, whatever its value is."""
+
+    @pytest.mark.parametrize(
+        "schema",
+        [
+            {"type": "object", "dependentSchemas": ["a"]},
+            {"type": "object", "dependentSchemas": {"a": 1}},
+            {"type": "object", "dependentRequired": {"a": 1}},
+            {"type": "array", "prefixItems": 1},
+            {"$schema": DRAFT201909_URI, "type": "array", "prefixItems": 1},
+            {"type": "object", "properties": {"a": {"type": "object", "dependentSchemas": ["a"]}}},
+        ],
+    )
+    def test_value_of_any_type_does_not_raise(self, schema: dict):
+        result = _check(schema, schema, CompatibilityModes.FULL)
+        assert result.compatibility is SchemaCompatibilityType.compatible
+
+    def test_dependent_schemas_is_evaluated_only_when_the_draft_defines_it(self):
+        old = {"type": "object", "dependentSchemas": {"a": {"type": "object", "maxProperties": 5}}}
+        new = {"type": "object", "dependentSchemas": {"a": {"type": "object", "maxProperties": 2}}}
+        assert _is_compatible(reader=new, writer=old)
+        for uri in (DRAFT201909_URI, DRAFT202012_URI):
+            assert not _is_compatible(reader={"$schema": uri, **new}, writer={"$schema": uri, **old})
+
+
+class TestNamesThatLookLikeKeywords:
+    """Property and dependency names are chosen by the schema author and are never keywords."""
+
+    @pytest.mark.parametrize("name", ["$ref", "$id", "dependentSchemas", "dependentRequired", "prefixItems"])
+    def test_property(self, name: str):
+        old = {"type": "object", "properties": {name: {"type": "string"}}}
+        new = {"type": "object", "properties": {name: {"type": "integer"}}}
+        assert _is_compatible(reader=old, writer=old)
+        assert not _is_compatible(reader=new, writer=old)
+
+    @pytest.mark.parametrize("name", ["dependentSchemas", "dependentRequired"])
+    def test_dependency(self, name: str):
+        old = {"type": "object", "dependencies": {name: ["a", "b"]}}
+        new = {"type": "object", "dependencies": {name: ["a"]}}
+        assert _is_compatible(reader=old, writer=old)
+        assert not _is_compatible(reader=new, writer=old)
+
+
 class TestNoResolverDeprecationNoise:
     """The resolver access shim keeps compatibility checks free of deprecation warnings."""
 

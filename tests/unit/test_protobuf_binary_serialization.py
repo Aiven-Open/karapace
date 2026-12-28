@@ -5,8 +5,11 @@ See LICENSE for details
 
 import pytest
 
+from karapace.core.errors import InvalidSchema
 from karapace.core.protobuf.schema import ProtobufSchema
 from karapace.core.protobuf.serialization import deserialize, serialize
+from karapace.core.schema_models import ParsedTypedSchema, ValidatedTypedSchema
+from karapace.core.schema_type import SchemaType
 import base64
 from tests.schemas.protobuf import (
     schema_protobuf_complex,
@@ -136,6 +139,13 @@ def test_protoc_serialized_schema_deserialize(schema_plain, schema_serialized):
 def test_simple_schema_serialize(schema):
     serialized = serialize(ProtobufSchema(schema).proto_file_element)
     assert schema.strip() == ProtobufSchema("", None, None, proto_file_element=deserialize(serialized)).to_schema().strip()
+
+
+@pytest.mark.parametrize("schema_class", [ParsedTypedSchema, ValidatedTypedSchema])
+@pytest.mark.parametrize("schema", ["test", base64.b64encode(b"not a descriptor").decode()])
+def test_base64_that_is_not_a_descriptor_raises_invalid_schema(schema_class, schema):
+    with pytest.raises(InvalidSchema, match="not a serialized FileDescriptorProto"):
+        schema_class.parse(SchemaType.PROTOBUF, schema)
 
 
 # Binary FileDescriptorProto produced by google.protobuf.descriptor_pb2 from:
