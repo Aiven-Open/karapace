@@ -31,7 +31,7 @@ def _collect_dependencies_types(compare_types: CompareTypes, dependencies: dict[
             else:
                 compare_types.add_other_type(package_name, type_)
         if sub_deps is None:
-            return
+            continue
         _collect_dependencies_types(compare_types, sub_deps, is_self)
 
 
