@@ -64,7 +64,8 @@ class Client:
 
         self.ssl_mode: bool | ssl.SSLContext
         if server_ca is None:
-            self.ssl_mode = False
+            # Verify against the system CAs. aiohttp skips all verification with ssl=False.
+            self.ssl_mode = True
         else:
             self.ssl_mode = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             self.ssl_mode.load_verify_locations(cafile=server_ca)

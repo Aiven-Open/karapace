@@ -33,6 +33,8 @@ services:
     environment:
       - COVERAGE_FILE
       - COVERAGE_RCFILE=/opt/karapace/.coveragerc
+      # Lets test clients that set no CA verify the certificates in ./certs.
+      - SSL_CERT_FILE=/opt/karapace/certs/ca/rootCA.pem
 
   karapace-schema-registry:
     networks:
@@ -326,6 +328,7 @@ services:
       KARAPACE_ADVERTISED_PROTOCOL: http
       KARAPACE_BOOTSTRAP_URI: kafka:29092
       KARAPACE_REGISTRY_SCHEME: https
+      KARAPACE_REGISTRY_CA: /opt/karapace/certs/ca/rootCA.pem
       KARAPACE_REGISTRY_HOST: karapace-schema-registry-authn-only
       KARAPACE_REGISTRY_PORT: 8281
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
@@ -366,6 +369,7 @@ services:
       KARAPACE_ADVERTISED_PROTOCOL: http
       KARAPACE_BOOTSTRAP_URI: kafka:29092
       KARAPACE_REGISTRY_SCHEME: https
+      KARAPACE_REGISTRY_CA: /opt/karapace/certs/ca/rootCA.pem
       KARAPACE_REGISTRY_HOST: karapace-schema-registry-authn-only
       KARAPACE_REGISTRY_PORT: 8281
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
@@ -448,6 +452,7 @@ services:
       KARAPACE_ADVERTISED_PROTOCOL: http
       KARAPACE_BOOTSTRAP_URI: kafka:29092
       KARAPACE_REGISTRY_SCHEME: https
+      KARAPACE_REGISTRY_CA: /opt/karapace/certs/ca/rootCA.pem
       KARAPACE_REGISTRY_HOST: karapace-schema-registry-authn-only
       KARAPACE_REGISTRY_PORT: 8281
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
@@ -544,6 +549,8 @@ services:
       - karapace-schema-registry
     ports:
       - 8082:8082
+    volumes:
+      - ./certs:/opt/karapace/certs
     environment:
       KARAPACE_KARAPACE_REST: true
       KARAPACE_PORT: 8082
@@ -552,6 +559,7 @@ services:
       KARAPACE_ADVERTISED_PROTOCOL: http
       KARAPACE_BOOTSTRAP_URI: kafka:29092
       KARAPACE_REGISTRY_SCHEME: https
+      KARAPACE_REGISTRY_CA: /opt/karapace/certs/ca/rootCA.pem
       KARAPACE_REGISTRY_HOST: karapace-schema-registry
       KARAPACE_REGISTRY_PORT: 8081
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0

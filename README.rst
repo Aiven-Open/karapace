@@ -574,6 +574,7 @@ Keys to take special care are the ones needed to configure Kafka and advertised_
      - ``/path/to/cafile``
      - Kafka Registry CA certificate, used by Kafka Rest for Avro related requests.
        If this is set, Kafka Rest will use HTTPS to connect to the registry.
+       If it is not set and ``registry_scheme`` is ``https``, the certificate of the registry is verified against the system CAs.
        If running both in the same process, it should be left to its default value
    * - ``registry_host``
      - ``127.0.0.1``
