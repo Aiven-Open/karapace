@@ -37,7 +37,7 @@
 | src/karapace/core/avro\_dataclasses/models.py            |       97 |        8 |       32 |        4 |     91% |72-75, 105-106, 108, 111, 131 |
 | src/karapace/core/avro\_dataclasses/schema.py            |       33 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/avro\_fast\_decoder.py                 |      161 |        0 |       56 |        0 |    100% |           |
-| src/karapace/core/client.py                              |      159 |        1 |       28 |        0 |     99% |        42 |
+| src/karapace/core/client.py                              |      159 |        0 |       28 |        0 |    100% |           |
 | src/karapace/core/compatibility/\_\_init\_\_.py          |       15 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/compatibility/jsonschema/checks.py     |      371 |       38 |      162 |       18 |     86% |203, 253, 266, 335, 426, 436-447, 522-534, 547-551, 576, 600, 662, 685, 768, 777, 788-798, 887, 897-902, 922 |
 | src/karapace/core/compatibility/jsonschema/types.py      |      105 |        0 |        0 |        0 |    100% |           |
@@ -47,7 +47,7 @@
 | src/karapace/core/config.py                              |      333 |       97 |       90 |        7 |     64% |42-43, 72-81, 261, 268, 300, 329-333, 343-\>347, 347-\>353, 363, 364-\>368, 388-396, 424-429, 436-438, 445-447, 452, 458, 462, 466, 471-497, 501-540 |
 | src/karapace/core/constants.py                           |       18 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/container.py                           |        8 |        0 |        0 |        0 |    100% |           |
-| src/karapace/core/coordinator/master\_coordinator.py     |       99 |       15 |       18 |        6 |     80% |83-85, 88-92, 102-\>104, 107, 109-110, 153-158, 183, 193 |
+| src/karapace/core/coordinator/master\_coordinator.py     |      112 |       15 |       20 |        6 |     83% |112-114, 117-121, 131-\>133, 136, 138-139, 192-197, 222, 232 |
 | src/karapace/core/coordinator/schema\_coordinator.py     |      514 |       42 |      140 |       11 |     91% |199, 214-215, 277-286, 299-302, 322-323, 335-336, 500, 586-591, 611-615, 633, 643-647, 680-\>exit, 685-\>688, 699-\>726, 834, 851, 932, 976-977, 984-985 |
 | src/karapace/core/dataclasses.py                         |        8 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/dependency.py                          |       40 |        9 |        8 |        2 |     69% |54, 58-59, 63, 70, 73, 76-78 |
@@ -58,7 +58,7 @@
 | src/karapace/core/instrumentation/prometheus.py          |       39 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/instrumentation/tracer.py              |       66 |        1 |       12 |        1 |     97% |45, 61-\>exit |
 | src/karapace/core/kafka/admin.py                         |      107 |       10 |       26 |        1 |     86% |186-200, 240-243 |
-| src/karapace/core/kafka/common.py                        |       90 |        7 |       20 |        7 |     87% |59, 61, 63, 79, 180, 216, 221 |
+| src/karapace/core/kafka/common.py                        |       90 |        5 |       20 |        5 |     91% |59, 63, 79, 216, 221 |
 | src/karapace/core/kafka/consumer.py                      |      150 |       17 |       20 |        3 |     88% |49-50, 63, 68, 100, 103-104, 135-136, 162-163, 182-183, 188-189, 206-207 |
 | src/karapace/core/kafka/producer.py                      |       67 |        2 |        6 |        0 |     97% |     68-69 |
 | src/karapace/core/kafka/types.py                         |        8 |        0 |        0 |        0 |    100% |           |
@@ -66,7 +66,7 @@
 | src/karapace/core/kafka\_utils.py                        |       36 |        0 |        6 |        0 |    100% |           |
 | src/karapace/core/key\_format.py                         |       36 |        0 |        6 |        0 |    100% |           |
 | src/karapace/core/logging\_setup.py                      |       31 |        1 |       12 |        0 |     98% |        22 |
-| src/karapace/core/messaging.py                           |       57 |        0 |       10 |        0 |    100% |           |
+| src/karapace/core/messaging.py                           |       62 |        0 |       12 |        0 |    100% |           |
 | src/karapace/core/metrics\_container.py                  |        8 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/offset\_watcher.py                     |       17 |        0 |        0 |        0 |    100% |           |
 | src/karapace/core/protobuf/compare\_result.py            |       58 |        1 |        6 |        0 |     98% |        66 |
@@ -129,7 +129,7 @@
 | src/karapace/rapu.py                                     |      261 |       67 |       76 |       18 |     70% |111, 115, 148, 151, 235-258, 283-287, 292, 298-303, 307, 314, 317-\>320, 320-\>330, 322-\>325, 325-\>328, 331-332, 335, 339, 341-342, 347-354, 359-364, 371, 374-375, 383, 405-408, 444, 451, 467, 481-483, 486-488 |
 | src/karapace/statsd.py                                   |       61 |       30 |       16 |        1 |     42% |37-39, 42, 51-58, 65-87 |
 | src/karapace/version.py                                  |       11 |        0 |        0 |        0 |    100% |           |
-| **TOTAL**                                                | **11816** | **1175** | **3326** |  **360** | **88%** |           |
+| **TOTAL**                                                | **11834** | **1172** | **3330** |  **358** | **88%** |           |
 
 13 empty files skipped.
 
