@@ -2028,16 +2028,22 @@ async def test_config(registry_async_client: Client) -> None:
     assert res.status_code == 200
     assert res.json()["compatibilityLevel"] == "FULL"
 
-    # Delete set compatibility on subject 1
+    # Delete set compatibility on subject 1, the deleted config is returned
     res = await registry_async_client.delete_config_subject(subject=subject_1)
     assert res.status_code == 200
-    assert res.json()["compatibility"] == "NONE"
+    assert res.json()["compatibility"] == "FULL"
 
     # Verify compatibility not set on subject after delete
     res = await registry_async_client.get_config_subject(subject=subject_1)
     assert res.status_code == 404
     assert res.json()["error_code"] == 40408
     assert res.json()["message"] == f"Subject '{subject_1}' does not have subject-level compatibility configured"
+
+    # Nothing left to delete
+    res = await registry_async_client.delete_config_subject(subject=subject_1)
+    assert res.status_code == 404
+    assert res.json()["error_code"] == 40401
+    assert res.json()["message"] == f"Subject '{subject_1}' not found."
 
     # It's possible to add a config to a subject that doesn't exist yet
     subject_2 = subject_name_factory()
