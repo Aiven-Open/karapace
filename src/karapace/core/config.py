@@ -239,6 +239,16 @@ class Config(BaseSettings):
             memo[id(provider)] = provider
         return super().__deepcopy__(memo)
 
+    def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Config:
+        """Copy the config, sharing the OAuth token provider instance also when deep-copying.
+
+        With both ``deep`` and ``update`` pydantic deep-copies the private attributes itself
+        and bypasses ``__deepcopy__``, so make the deep copy first and then update it.
+        """
+        if deep and update:
+            return deepcopy(self).model_copy(update=update)
+        return super().model_copy(update=update, deep=deep)
+
     def get_advertised_port(self) -> int:
         return self.advertised_port or self.port
 

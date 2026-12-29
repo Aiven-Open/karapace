@@ -91,6 +91,19 @@ def test_deepcopy_shares_oauth_token_provider_instance() -> None:
     assert clone._sasl_oauth_token_provider is provider
 
 
+def test_model_copy_deep_shares_oauth_token_provider_instance() -> None:
+    config = _config_with_unpicklable_provider()
+    provider = config._sasl_oauth_token_provider
+
+    clone = config.model_copy(deep=True)
+    updated = config.model_copy(update={"port": 9999}, deep=True)
+
+    assert clone is not config
+    assert clone._sasl_oauth_token_provider is provider
+    assert updated.port == 9999
+    assert updated._sasl_oauth_token_provider is provider
+
+
 def test_set_config_defaults_keeps_oauth_token_provider_instance() -> None:
     config = _config_with_unpicklable_provider()
     provider = config._sasl_oauth_token_provider

@@ -44,7 +44,9 @@ One instance for the whole process
 ----------------------------------
 Karapace instantiates the provider once while loading ``Config`` and shares
 that instance with every copy of the config, so it is safe to cache clients,
-sessions or locks on ``self`` if a provider needs them.
+sessions or locks on ``self`` if a provider needs them. ``token_with_expiry``
+may be called concurrently from several Kafka client threads and must be
+thread-safe.
 """
 
 from __future__ import annotations

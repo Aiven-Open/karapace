@@ -26,7 +26,8 @@ treated as never expiring, so the token is never refreshed.
 
 Karapace instantiates the class once while loading its ``Config`` and shares
 that single instance with every copy of the config, so the provider is free to
-cache clients, sessions or locks on ``self``.
+cache clients, sessions or locks on ``self``. ``token_with_expiry`` may be
+called concurrently from several Kafka client threads and must be thread-safe.
 
 .. note::
 
