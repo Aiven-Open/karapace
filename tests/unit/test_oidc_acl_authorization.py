@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -157,6 +158,7 @@ def _client(monkeypatch, config: Config, payload: dict) -> TestClient:
         return await _check(request, Operation.Write, subject)
 
     middlewares_mod.setup_middlewares(app=app, config=config)
+    app.state.schema_reader = SimpleNamespace(initial_load_completed=True)
     return TestClient(app, raise_server_exceptions=False)
 
 

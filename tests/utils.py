@@ -322,8 +322,35 @@ async def repeat_until_successful_request(
             await asyncio.sleep(sleep)
         else:
             ok = res.ok
+            if not ok:
+                # Back off on a non-ok response too, so a 503 is not retried in a tight loop.
+                await asyncio.sleep(sleep)
 
     return res
+
+
+async def repeat_until_initial_load_completed(client: Client, timeout: float = 120, sleep: float = 0.3) -> None:
+    expiration = Expiration.from_timeout(timeout=timeout)
+    while True:
+        expiration.raise_timeout_if_expired(
+            msg_format=f"Schema Registry initial load did not complete after {timeout} seconds",
+            error_msg="Schema Registry initial load did not complete",
+            res=None,
+            timeout=timeout,
+        )
+
+        try:
+            res = await client.get("/_health")
+        except (ClientOSError, ServerDisconnectedError, json.JSONDecodeError):
+            await asyncio.sleep(sleep)
+            continue
+
+        if res.status_code == 200:
+            reply = res.json()
+            status = reply.get("status") if isinstance(reply, dict) else None
+            if isinstance(status, dict) and status.get("schema_registry_initial_load_completed") is True:
+                return
+        await asyncio.sleep(sleep)
 
 
 async def repeat_until_master_is_available(client: Client) -> None:

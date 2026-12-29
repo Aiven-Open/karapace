@@ -29,6 +29,24 @@ After validation, **only the configured subject claim** (`claim_name`, default `
 - Always skipped: `/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`.
 - Configurable: `sasl_oauthbearer_skip_auth_paths` (default `["/_health", "/metrics"]`).
 
+## Initial load gate — `initial_load_gate` in `api/middlewares/__init__.py`
+
+A starting instance rebuilds its in-memory schema database from the schemas topic. Until
+`KafkaSchemaReader.initial_load_completed` is true, the gate answers every request with `503`,
+error code `SchemaErrorCodes.SCHEMAS_LOADING` (`50301`) and `Retry-After`. Answering earlier
+returns `404` for existing subjects and stale `latest` versions.
+
+- The lifespan sets `app.state.schema_reader`. A missing reader counts as not loaded.
+- Exempt paths: the paths of the root, health and master-availability routers (`/`, `/_health`,
+  `/master_available`), `/metrics` and the docs paths. `/_health` must keep answering so
+  supervisors do not restart an instance that is only loading. A unit test pins the default set,
+  so a route added to one of those routers fails it until the test is updated.
+- With OIDC enabled it runs after the OIDC gate, so unauthenticated requests still get `401`. Basic
+  auth (authfile) is checked by the route handlers, which run after the gate: with it, every request
+  that is not exempt gets `503` while loading, whatever its credentials.
+- Do not base it on `KafkaSchemaReader.ready()`: rebalances and master transitions reset that
+  flag, which would make every instance reject requests at the same time.
+
 ## Authorization (RBAC) — `OIDCTokenValidator.authorize_request`
 
 - Off when `sasl_oauthbearer_authorization_enabled=false` — returns `True` immediately.
@@ -68,6 +86,6 @@ Keep the 403 body identical to the misconfig branch (see `authorize_request`) �
 
 ## Checklist when extending
 
-- **New SR route?** It's automatically gated by `setup_middlewares`. If it should be public, add it to `sasl_oauthbearer_skip_auth_paths`. **Do not read claims other than the configured subject** off `request.state` — only `request.state.user` is exposed deliberately.
+- **New SR route?** It's automatically gated by `setup_middlewares`, by both the OIDC gate and the initial load gate. If it must answer while schemas are loading, add its router to `_INITIAL_LOAD_EXEMPT_ROUTERS`. If it should be public, add it to `sasl_oauthbearer_skip_auth_paths`. **Do not read claims other than the configured subject** off `request.state` — only `request.state.user` is exposed deliberately.
 - **New authz rule?** Prefer extending `sasl_oauthbearer_method_roles` over inventing a parallel system. If you must inspect the JWT payload, do it inside `OIDCTokenValidator` — don't leak the payload to handlers.
 - **Touching the forwarding contextvar?** That logic lives in `../core/serialization.py`; see `../core/AGENTS.md`.

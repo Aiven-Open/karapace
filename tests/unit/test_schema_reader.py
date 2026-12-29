@@ -995,9 +995,58 @@ class TestIsReadyErrorHandling:
         reader.offset = 1
 
         assert reader._is_ready() is True
-        assert reader._replay_completed_logged is True
+        assert reader.initial_load_completed is True
         # Second call takes the "already logged" branch instead of re-logging completion.
         assert reader._is_ready() is True
+
+
+class TestInitialLoadCompleted:
+    def test_false_before_first_catch_up(self, karapace_container: KarapaceContainer) -> None:
+        reader = _make_schema_reader(karapace_container)
+        reader.consumer = Mock(spec=KafkaConsumer)
+        reader.consumer.get_watermark_offsets.return_value = (0, 10)
+        reader.consumer.position.return_value = [TopicPartition("_schemas", 0, 3)]
+        reader.offset = 2
+
+        assert reader.initial_load_completed is False
+        assert reader._is_ready() is False
+        assert reader.initial_load_completed is False
+
+    def test_set_on_first_catch_up(self, karapace_container: KarapaceContainer) -> None:
+        reader = _make_schema_reader(karapace_container)
+        reader.consumer = Mock(spec=KafkaConsumer)
+        reader.consumer.get_watermark_offsets.return_value = (0, 10)
+        reader.offset = 9
+
+        assert reader._is_ready() is True
+        assert reader.initial_load_completed is True
+
+    def test_set_when_caught_up_via_consumer_position(self, karapace_container: KarapaceContainer) -> None:
+        reader = _make_schema_reader(karapace_container)
+        reader.consumer = Mock(spec=KafkaConsumer)
+        reader.consumer.get_watermark_offsets.return_value = (0, 10)
+        reader.consumer.position.return_value = [TopicPartition("_schemas", 0, 10)]
+        reader.offset = 8
+
+        assert reader._is_ready(consumed_batch_empty=True) is True
+        assert reader.initial_load_completed is True
+
+    def test_stays_set_after_set_not_ready(self, karapace_container: KarapaceContainer) -> None:
+        reader = _make_schema_reader(karapace_container)
+        reader.consumer = Mock(spec=KafkaConsumer)
+        reader.consumer.get_watermark_offsets.return_value = (0, 1)
+        reader.offset = 0
+        reader._update_is_ready_flag()
+        assert reader.ready() is True
+
+        # A rebalance or master transition resets ready(), and new records may arrive meanwhile.
+        reader.set_not_ready()
+        reader.consumer.get_watermark_offsets.return_value = (0, 5)
+        reader.consumer.position.return_value = [TopicPartition("_schemas", 0, 1)]
+        reader._update_is_ready_flag()
+
+        assert reader.ready() is False
+        assert reader.initial_load_completed is True
 
 
 class TestHandleMessagesMasterCoordinator:

@@ -6,10 +6,11 @@ See LICENSE for details
 from collections.abc import Iterator
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
-from karapace.api.middlewares import setup_middlewares
+from karapace.api.middlewares import _docs_paths, _initial_load_exempt_paths, setup_middlewares
 from karapace.core.auth import AuthenticationError
 from karapace.core.config import Config
 from prometheus_client import REGISTRY
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -17,12 +18,12 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _clean_prometheus_registry() -> Iterator[None]:
+    # Unregister only the collectors this test added. Collectors registered at import time stay
+    # available to other tests that run in the same xdist worker.
+    collectors_before = set(REGISTRY._collector_to_names)
     yield
-    for collector in set(REGISTRY._names_to_collectors.values()):
-        try:
-            REGISTRY.unregister(collector)
-        except Exception:
-            pass
+    for collector in set(REGISTRY._collector_to_names) - collectors_before:
+        REGISTRY.unregister(collector)
 
 
 def _oidc_config(**overrides) -> Config:
@@ -51,6 +52,7 @@ def _build_app(config: Config) -> FastAPI:
         return {"status": "ok"}
 
     setup_middlewares(app, config)
+    app.state.schema_reader = SimpleNamespace(initial_load_completed=True)
     return app
 
 
@@ -149,6 +151,7 @@ def test_bearer_stamps_oidc_authenticated_state() -> None:
         }
 
     setup_middlewares(app, config)
+    app.state.schema_reader = SimpleNamespace(initial_load_completed=True)
     client = TestClient(app, raise_server_exceptions=False)
 
     with patch("karapace.api.middlewares.OIDCTokenValidator.validate_jwt", return_value={"sub": "u1"}):
@@ -234,6 +237,7 @@ def test_content_type_override_not_set_when_absent() -> None:
         return {"hello": "world"}
 
     setup_middlewares(app, config)
+    app.state.schema_reader = SimpleNamespace(initial_load_completed=True)
     client = TestClient(app, raise_server_exceptions=False)
 
     response = client.get("/no-override")
@@ -257,3 +261,148 @@ def test_karapace_requests_counter_increments() -> None:
 
     assert response.status_code == 200
     assert 'karapace_http_requests_total{method="GET",path="/subjects",status="200"}' in response.text
+
+
+# ---- Initial load gate ----
+
+
+def _build_loading_app(config: Config, schema_reader: SimpleNamespace | None) -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/")
+    async def root() -> dict:
+        return {}
+
+    @app.get("/_health")
+    async def health() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/master_available")
+    async def master_available() -> dict:
+        return {"master_available": False}
+
+    @app.get("/subjects/{subject}/versions/latest")
+    async def latest(subject: str) -> dict:
+        return {"subject": subject, "version": 1}
+
+    @app.post("/subjects/{subject}")
+    async def lookup(subject: str) -> dict:
+        return {"subject": subject}
+
+    setup_middlewares(app, config)
+    if schema_reader is not None:
+        app.state.schema_reader = schema_reader
+    return app
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("get", "/subjects/orders-value/versions/latest"),
+        ("post", "/subjects/orders-value"),
+    ],
+)
+def test_initial_load_gate_rejects_schema_requests_while_loading(method: str, path: str) -> None:
+    app = _build_loading_app(Config(), SimpleNamespace(initial_load_completed=False))
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = client.request(method, path)
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "1"
+    assert response.json() == {"error_code": 50301, "message": "Schema Registry is loading schemas, retry later."}
+
+
+def test_initial_load_gate_rejects_requests_before_lifespan_sets_reader() -> None:
+    app = _build_loading_app(Config(), schema_reader=None)
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = client.get("/subjects/orders-value/versions/latest")
+
+    assert response.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "path", ["/", "/_health", "/_health/", "/master_available", "/master_available/", "/metrics", "/openapi.json"]
+)
+def test_initial_load_gate_serves_exempt_paths_while_loading(path: str) -> None:
+    app = _build_loading_app(Config(), SimpleNamespace(initial_load_completed=False))
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = client.get(path)
+
+    assert response.status_code == 200
+
+
+def test_initial_load_gate_rejects_schema_request_with_trailing_slash_while_loading() -> None:
+    app = _build_loading_app(Config(), SimpleNamespace(initial_load_completed=False))
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = client.get("/subjects/orders-value/versions/latest/", follow_redirects=False)
+
+    assert response.status_code == 503
+
+
+def test_initial_load_exempt_paths_for_default_app() -> None:
+    # Every route of the exempt routers answers while the schemas are loading. Update this set
+    # only after checking that a new route there does not read the in-memory schema database.
+    assert _initial_load_exempt_paths(_docs_paths(FastAPI())) == {
+        "/",
+        "/_health",
+        "/master_available",
+        "/metrics",
+        "/docs",
+        "/docs/oauth2-redirect",
+        "/redoc",
+        "/openapi.json",
+    }
+
+
+def test_docs_paths_skip_pages_the_app_does_not_serve() -> None:
+    assert _docs_paths(FastAPI(docs_url=None)) == {"/openapi.json", "/redoc"}
+    assert _docs_paths(FastAPI(openapi_url=None)) == set()
+
+
+def test_initial_load_gate_exempts_docs_urls_set_on_the_app() -> None:
+    app = FastAPI(docs_url="/swagger")
+    setup_middlewares(app, Config())
+    app.state.schema_reader = SimpleNamespace(initial_load_completed=False)
+    client = TestClient(app, raise_server_exceptions=False)
+
+    assert client.get("/swagger").status_code == 200
+    assert client.get("/docs").status_code == 503
+
+
+def test_initial_load_gate_serves_requests_after_load() -> None:
+    schema_reader = SimpleNamespace(initial_load_completed=False)
+    app = _build_loading_app(Config(), schema_reader)
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.get("/subjects/orders-value/versions/latest").status_code == 503
+
+    schema_reader.initial_load_completed = True
+    response = client.get("/subjects/orders-value/versions/latest")
+
+    assert response.status_code == 200
+    assert response.json() == {"subject": "orders-value", "version": 1}
+
+
+def test_initial_load_gate_runs_after_authentication() -> None:
+    config = _oidc_config(sasl_oauthbearer_authentication_enabled=True)
+    app = _build_loading_app(config, SimpleNamespace(initial_load_completed=False))
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = client.get("/subjects/orders-value/versions/latest")
+
+    assert response.status_code == 401
+
+
+def test_initial_load_gate_rejections_are_counted() -> None:
+    app = _build_loading_app(Config(), SimpleNamespace(initial_load_completed=False))
+    client = TestClient(app, raise_server_exceptions=False)
+
+    client.get("/subjects/orders-value/versions/latest")
+    response = client.get("/metrics")
+
+    assert any(
+        line.startswith("karapace_http_requests_total{") and 'status="503"' in line for line in response.text.splitlines()
+    )

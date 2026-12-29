@@ -52,7 +52,11 @@ from tests.integration.utils.process import stop_process, wait_for_port_subproce
 from tests.integration.utils.rest_client import RetryRestClient
 from tests.integration.utils.synchronization import lock_path_for
 from tests.integration.utils.zookeeper import configure_and_start_zk
-from tests.utils import repeat_until_master_is_available, repeat_until_successful_request
+from tests.utils import (
+    repeat_until_initial_load_completed,
+    repeat_until_master_is_available,
+    repeat_until_successful_request,
+)
 
 REPOSITORY_DIR = pathlib.Path(__file__).parent.parent.parent.absolute()
 RUNTIME_DIR = REPOSITORY_DIR / "runtime"
@@ -134,6 +138,7 @@ def create_kafka_server(
         zk_client_port = stack.enter_context(allocate_port())
         zk_admin_port = stack.enter_context(allocate_port())
         kafka_plaintext_port = stack.enter_context(allocate_port())
+        kafka_sasl_oauthbearer_port = stack.enter_context(allocate_port())
 
         with FileLock(str(lock_file)):
             if transfer_file.exists():
@@ -165,6 +170,7 @@ def create_kafka_server(
                     datadir=str(data_dir),
                     logdir=str(log_dir),
                     plaintext_port=kafka_plaintext_port,
+                    sasl_oauthbearer_port=kafka_sasl_oauthbearer_port,
                 )
                 kafka_proc = configure_and_start_kafka(
                     zk_config=zk_config,
@@ -185,7 +191,10 @@ def create_kafka_server(
 
         try:
             # Make sure every test worker can communicate with kafka
-            kafka_servers = KafkaServers(bootstrap_servers=[f"127.0.0.1:{kafka_config.plaintext_port}"])
+            kafka_servers = KafkaServers(
+                bootstrap_servers=[f"127.0.0.1:{kafka_config.plaintext_port}"],
+                sasl_oauthbearer_bootstrap_servers=[f"127.0.0.1:{kafka_config.sasl_oauthbearer_port}"],
+            )
             wait_for_kafka(kafka_servers, KAFKA_WAIT_TIMEOUT)
 
             yield kafka_servers
@@ -579,6 +588,8 @@ async def fixture_registry_async_client(
     )
 
     try:
+        # the schema endpoints answer 503 until the initial load completes
+        await repeat_until_initial_load_completed(client)
         # wait until the server is listening, otherwise the tests may fail
         await repeat_until_successful_request(
             client.get,
@@ -666,6 +677,8 @@ async def fixture_registry_async_client_tls(
     )
 
     try:
+        # the schema endpoints answer 503 until the initial load completes
+        await repeat_until_initial_load_completed(client)
         # wait until the server is listening, otherwise the tests may fail
         await repeat_until_successful_request(
             client.get,
@@ -722,6 +735,8 @@ async def fixture_registry_async_client_auth(
     )
 
     try:
+        # the schema endpoints answer 503 until the initial load completes
+        await repeat_until_initial_load_completed(client)
         # wait until the server is listening, otherwise the tests may fail
         await repeat_until_successful_request(
             client.get,
@@ -801,6 +816,8 @@ async def fixture_registry_async_client_custom_client_id(
         client = Client(server_uri=servers[0].endpoint.to_url())
 
         try:
+            # the schema endpoints answer 503 until the initial load completes
+            await repeat_until_initial_load_completed(client)
             await repeat_until_successful_request(
                 client.get,
                 "subjects",

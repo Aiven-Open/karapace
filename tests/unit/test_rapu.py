@@ -13,8 +13,8 @@ from aiohttp.web import Request
 
 from karapace.core.container import KarapaceContainer
 from karapace.kafka_rest_apis.karapace import KarapaceBase
-from karapace.statsd import StatsClient
 from karapace.rapu import REST_ACCEPT_RE, REST_CONTENT_TYPE_RE, HTTPRequest
+from karapace.statsd import StatsClient
 
 
 async def test_header_get():
@@ -190,15 +190,17 @@ async def test_raise_connection_error_handling(
 
 
 async def test_close_by_app(caplog: LogCaptureFixture, karapace_container: KarapaceContainer) -> None:
-    app = KarapaceBase(config=karapace_container.config())
-    app.stats = Mock(spec=StatsClient)
-
-    with caplog.at_level(logging.WARNING, logger="karapace.rapu"):
+    # Check only the records from the shutdown. The event loop setup and the constructor can log
+    # debug and info records, depending on the level an earlier test left on the root logger. Raise
+    # the root level, so the records from the shutdown do not depend on that level either.
+    with caplog.at_level(logging.WARNING):
+        app = KarapaceBase(config=karapace_container.config())
+        app.stats = Mock(spec=StatsClient)
+        records_before = len(caplog.records)
         await app.close_by_app(app=app.app)
 
     app.stats.increase.assert_called_once_with("karapace_shutdown_count")
     app.stats.close.assert_called_once()
-    for log in caplog.records:
-        assert log.name == "karapace"
-        assert log.levelname == "WARNING"
-        assert log.message == "=======> Received shutdown signal, closing Application <======="
+    assert [(log.name, log.levelname, log.message) for log in caplog.records[records_before:]] == [
+        ("karapace", "WARNING", "=======> Received shutdown signal, closing Application <=======")
+    ]

@@ -49,6 +49,9 @@ async def test_health_check(
     response_status = response.get("status")
     assert "schema_registry_startup_time_sec" in response_status
     assert response_status["schema_registry_startup_time_sec"] > 0
+    # The registry_async_client fixture waits for a successful /subjects request, which the
+    # initial load gate only allows after the schemas topic has been read to the end.
+    assert response_status["schema_registry_initial_load_completed"] is True
 
     admin_client.delete_topic(registry_cluster.schemas_topic)
 

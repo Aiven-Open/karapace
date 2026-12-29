@@ -197,9 +197,11 @@ class KafkaSchemaReader(Thread, SchemaReaderStoppper):
         self.last_check = time.monotonic()
         self.start_time = time.monotonic()
         self.startup_previous_processed_offset = 0
-        # Log replay completion only on the first catch-up, not on every
-        # re-readiness after a rebalance / master transition (set_not_ready).
-        self._replay_completed_logged = False
+        # Set once, on the first catch-up with the end of the schemas topic
+        # after this process started. Unlike `_ready`, it is never cleared by a
+        # rebalance or master transition (set_not_ready), so it tells whether
+        # the in-memory database has ever held the complete topic content.
+        self._initial_load_completed = Event()
 
         self.consecutive_unexpected_errors: int = 0
         self.consecutive_unexpected_errors_start: float = 0
@@ -437,7 +439,7 @@ class KafkaSchemaReader(Thread, SchemaReaderStoppper):
                 positions = self.consumer.position([TopicPartition(self.config.topic_name, 0)])
                 position_offset = positions[0].offset if positions else None
                 if isinstance(position_offset, int) and position_offset >= end_offset:
-                    if not self._replay_completed_logged:
+                    if not self._initial_load_completed.is_set():
                         LOG.info(
                             "Reader caught up via consumer position %s (offset %s, end %s); "
                             "topic tail is a non-deliverable record",
@@ -454,13 +456,13 @@ class KafkaSchemaReader(Thread, SchemaReaderStoppper):
             self.max_messages_to_process = MAX_MESSAGES_TO_CONSUME_AFTER_STARTUP
             # Log completion only once, not on every re-readiness after a
             # rebalance / master transition that flipped the flag back.
-            if not self._replay_completed_logged:
+            if not self._initial_load_completed.is_set():
                 LOG.info(
                     "Schema replay completed in %.2f seconds (processed %s messages)",
                     time.monotonic() - self.start_time,
                     self.offset,
                 )
-                self._replay_completed_logged = True
+                self._initial_load_completed.set()
             # Initialize metrics with current database state when becoming ready
             self._initialize_metrics()
         return ready
@@ -470,6 +472,16 @@ class KafkaSchemaReader(Thread, SchemaReaderStoppper):
             self._tracer.get_name_from_caller_with_class(self, self.highest_offset)
         ):
             return max(self._highest_offset, self._offset_watcher.greatest_offset())
+
+    @property
+    def initial_load_completed(self) -> bool:
+        """Whether the reader has caught up with the schemas topic at least once since it started.
+
+        Unlike `ready()`, this stays true across rebalances and master transitions. Until it is
+        true, the in-memory database may be empty or partial and must not be used to answer
+        requests.
+        """
+        return self._initial_load_completed.is_set()
 
     def ready(self) -> bool:
         with self._tracer.get_tracer().start_as_current_span(self._tracer.get_name_from_caller_with_class(self, self.ready)):

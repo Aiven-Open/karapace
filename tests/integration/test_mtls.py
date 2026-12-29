@@ -13,7 +13,7 @@ import pytest
 import ssl
 
 from karapace.core.config import Config, ServerTLSClientAuth
-from tests.integration.utils.cluster import start_schema_registry_cluster
+from tests.integration.utils.cluster import start_schema_registry_cluster, wait_for_schema_registry_initial_load
 
 
 @pytest.mark.asyncio
@@ -80,12 +80,12 @@ async def test_mtls_not_required_allows_without_client_certificate(
         config_templates=[config],
         data_dir=tmp_path,
     ) as registries:
+        await wait_for_schema_registry_initial_load(registries, server_ca)
         endpoint = registries[0].endpoint.to_url()
 
         # SSL context trusts the server CA and presents no client certificate.
         ssl_ctx = ssl.create_default_context(cafile=server_ca)
         ssl_ctx.check_hostname = False
 
-        async with aiohttp.ClientSession() as session:
-            async with session.get(f"{endpoint}/subjects", ssl=ssl_ctx) as resp:
-                assert resp.status == 200
+        async with aiohttp.ClientSession() as session, session.get(f"{endpoint}/subjects", ssl=ssl_ctx) as resp:
+            assert resp.status == 200
