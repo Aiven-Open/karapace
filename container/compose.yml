@@ -14,7 +14,7 @@ services:
         PYTHON_VERSION: $PYTHON_VERSION
         RUNNER_UID: $RUNNER_UID
         RUNNER_GID: $RUNNER_GID
-    tty: true
+    tty: "true"
     depends_on:
       - kafka
       - karapace-schema-registry
@@ -58,7 +58,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REGISTRY: true
+      KARAPACE_KARAPACE_REGISTRY: "true"
       KARAPACE_ADVERTISED_HOSTNAME: karapace-schema-registry
       KARAPACE_ADVERTISED_PROTOCOL: https
       KARAPACE_BOOTSTRAP_URI: kafka:29092
@@ -67,14 +67,14 @@ services:
       KARAPACE_CLIENT_ID: karapace-schema-registry-0
       KARAPACE_GROUP_ID: karapace-schema-registry
       KARAPACE_MASTER_ELECTION_STRATEGY: highest
-      KARAPACE_MASTER_ELIGIBILITY: true
+      KARAPACE_MASTER_ELIGIBILITY: "true"
       KARAPACE_TOPIC_NAME: _schemas
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_COMPATIBILITY: FULL
       KARAPACE_STATSD_HOST: statsd-exporter
       KARAPACE_STATSD_PORT: 8125
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       KARAPACE_TAGS__APP: karapace-schema-registry
       KARAPACE_TELEMETRY__OTEL_ENDPOINT_URL: http://opentelemetry-collector:4317
       KARAPACE_TELEMETRY__OTEL_METRICS_EXPORTER: OTLP
@@ -107,7 +107,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REGISTRY: true
+      KARAPACE_KARAPACE_REGISTRY: "true"
       KARAPACE_ADVERTISED_HOSTNAME: karapace-schema-registry-follower
       KARAPACE_ADVERTISED_PROTOCOL: https
       KARAPACE_BOOTSTRAP_URI: kafka:29092
@@ -116,14 +116,14 @@ services:
       KARAPACE_CLIENT_ID: karapace-schema-registry-1
       KARAPACE_GROUP_ID: karapace-schema-registry
       KARAPACE_MASTER_ELECTION_STRATEGY: highest
-      KARAPACE_MASTER_ELIGIBILITY: true
+      KARAPACE_MASTER_ELIGIBILITY: "true"
       KARAPACE_TOPIC_NAME: _schemas
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_COMPATIBILITY: FULL
       KARAPACE_STATSD_HOST: statsd-exporter
       KARAPACE_STATSD_PORT: 8125
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       KARAPACE_TAGS__APP: karapace-schema-registry-follower
       KARAPACE_TELEMETRY__OTEL_ENDPOINT_URL: http://opentelemetry-collector:4317
       KARAPACE_TELEMETRY__OTEL_METRICS_EXPORTER: OTLP
@@ -159,7 +159,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REGISTRY: true
+      KARAPACE_KARAPACE_REGISTRY: "true"
       KARAPACE_ADVERTISED_HOSTNAME: karapace-schema-registry-authn-only
       KARAPACE_ADVERTISED_PROTOCOL: https
       KARAPACE_BOOTSTRAP_URI: kafka:29092
@@ -168,22 +168,22 @@ services:
       KARAPACE_CLIENT_ID: karapace-schema-registry-authn-only
       KARAPACE_GROUP_ID: karapace-schema-registry-authn-only
       KARAPACE_MASTER_ELECTION_STRATEGY: highest
-      KARAPACE_MASTER_ELIGIBILITY: true
+      KARAPACE_MASTER_ELIGIBILITY: "true"
       KARAPACE_TOPIC_NAME: _schemas_authn_only
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_COMPATIBILITY: FULL
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       KARAPACE_TAGS__APP: karapace-schema-registry-authn-only
       KARAPACE_SERVER_TLS_CAFILE: /opt/karapace/certs/ca/rootCA.pem
       KARAPACE_SERVER_TLS_CERTFILE: /opt/karapace/certs/cert.pem
       KARAPACE_SERVER_TLS_KEYFILE: /opt/karapace/certs/key.pem
-      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: true
-      KARAPACE_SASL_OAUTHBEARER_AUTHORIZATION_ENABLED: false
+      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: "true"
+      KARAPACE_SASL_OAUTHBEARER_AUTHORIZATION_ENABLED: "false"
       # Dev-only: keycloak in compose serves http. Production must use https:// JWKS.
       # Defaults target the local keycloak; override OIDC_* to point at a cloud provider.
       KARAPACE_SASL_OAUTHBEARER_JWKS_ENDPOINT_URL: ${OIDC_JWKS_ENDPOINT_URL:-http://keycloak:8080/realms/karapace/protocol/openid-connect/certs}
-      KARAPACE_SASL_OAUTHBEARER_ALLOW_INSECURE_JWKS: ${OIDC_ALLOW_INSECURE_JWKS:-true}
+      KARAPACE_SASL_OAUTHBEARER_ALLOW_INSECURE_JWKS: ${OIDC_ALLOW_INSECURE_JWKS:-"true"}
       # Single-dash defaults: setting either to "" passes the empty value through, which disables
       # that claim check. ':-' would silently restore the default instead.
       KARAPACE_SASL_OAUTHBEARER_EXPECTED_ISSUER: ${OIDC_EXPECTED_ISSUER-http://keycloak:8080/realms/karapace}
@@ -212,7 +212,7 @@ services:
     volumes:
       - ../tests/integration/config/karapace.auth.json:/opt/karapace/karapace.auth.json:ro
     environment:
-      KARAPACE_KARAPACE_REGISTRY: true
+      KARAPACE_KARAPACE_REGISTRY: "true"
       KARAPACE_ADVERTISED_HOSTNAME: karapace-schema-registry-oidc-basic
       KARAPACE_ADVERTISED_PROTOCOL: http
       KARAPACE_BOOTSTRAP_URI: kafka:29092
@@ -221,19 +221,19 @@ services:
       KARAPACE_CLIENT_ID: karapace-schema-registry-oidc-basic
       KARAPACE_GROUP_ID: karapace-schema-registry-oidc-basic
       KARAPACE_MASTER_ELECTION_STRATEGY: highest
-      KARAPACE_MASTER_ELIGIBILITY: true
+      KARAPACE_MASTER_ELIGIBILITY: "true"
       KARAPACE_TOPIC_NAME: _schemas_oidc_basic
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_COMPATIBILITY: FULL
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       KARAPACE_TAGS__APP: karapace-schema-registry-oidc-basic
       KARAPACE_REGISTRY_AUTHFILE: /opt/karapace/karapace.auth.json
-      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: true
-      KARAPACE_SASL_OAUTHBEARER_AUTHORIZATION_ENABLED: false
+      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: "true"
+      KARAPACE_SASL_OAUTHBEARER_AUTHORIZATION_ENABLED: "false"
       # Dev-only: keycloak in compose serves http. Production must use https:// JWKS.
       KARAPACE_SASL_OAUTHBEARER_JWKS_ENDPOINT_URL: ${OIDC_JWKS_ENDPOINT_URL:-http://keycloak:8080/realms/karapace/protocol/openid-connect/certs}
-      KARAPACE_SASL_OAUTHBEARER_ALLOW_INSECURE_JWKS: ${OIDC_ALLOW_INSECURE_JWKS:-true}
+      KARAPACE_SASL_OAUTHBEARER_ALLOW_INSECURE_JWKS: ${OIDC_ALLOW_INSECURE_JWKS:-"true"}
       # Single-dash defaults: setting either to "" passes the empty value through, which disables
       # that claim check. ':-' would silently restore the default instead.
       KARAPACE_SASL_OAUTHBEARER_EXPECTED_ISSUER: ${OIDC_EXPECTED_ISSUER-http://keycloak:8080/realms/karapace}
@@ -263,7 +263,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REGISTRY: true
+      KARAPACE_KARAPACE_REGISTRY: "true"
       KARAPACE_ADVERTISED_HOSTNAME: karapace-schema-registry-oidc
       KARAPACE_ADVERTISED_PROTOCOL: https
       KARAPACE_BOOTSTRAP_URI: kafka:29092
@@ -272,22 +272,22 @@ services:
       KARAPACE_CLIENT_ID: karapace-schema-registry-oidc
       KARAPACE_GROUP_ID: karapace-schema-registry-oidc
       KARAPACE_MASTER_ELECTION_STRATEGY: highest
-      KARAPACE_MASTER_ELIGIBILITY: true
+      KARAPACE_MASTER_ELIGIBILITY: "true"
       KARAPACE_TOPIC_NAME: _schemas_oidc
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_COMPATIBILITY: FULL
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       KARAPACE_TAGS__APP: karapace-schema-registry-oidc
       KARAPACE_SERVER_TLS_CAFILE: /opt/karapace/certs/ca/rootCA.pem
       KARAPACE_SERVER_TLS_CERTFILE: /opt/karapace/certs/cert.pem
       KARAPACE_SERVER_TLS_KEYFILE: /opt/karapace/certs/key.pem
-      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: true
-      KARAPACE_SASL_OAUTHBEARER_AUTHORIZATION_ENABLED: true
+      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: "true"
+      KARAPACE_SASL_OAUTHBEARER_AUTHORIZATION_ENABLED: "true"
       # Dev-only: keycloak in compose serves http. Production must use https:// JWKS.
       # Defaults target the local keycloak; override OIDC_* to point at a cloud provider.
       KARAPACE_SASL_OAUTHBEARER_JWKS_ENDPOINT_URL: ${OIDC_JWKS_ENDPOINT_URL:-http://keycloak:8080/realms/karapace/protocol/openid-connect/certs}
-      KARAPACE_SASL_OAUTHBEARER_ALLOW_INSECURE_JWKS: ${OIDC_ALLOW_INSECURE_JWKS:-true}
+      KARAPACE_SASL_OAUTHBEARER_ALLOW_INSECURE_JWKS: ${OIDC_ALLOW_INSECURE_JWKS:-"true"}
       # Single-dash defaults: setting either to "" passes the empty value through, which disables
       # that claim check. ':-' would silently restore the default instead.
       KARAPACE_SASL_OAUTHBEARER_EXPECTED_ISSUER: ${OIDC_EXPECTED_ISSUER-http://keycloak:8080/realms/karapace}
@@ -319,7 +319,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REST: true
+      KARAPACE_KARAPACE_REST: "true"
       KARAPACE_PORT: 8382
       KARAPACE_HOST: 0.0.0.0
       KARAPACE_ADVERTISED_HOSTNAME: karapace-rest-proxy-oidc
@@ -330,10 +330,10 @@ services:
       KARAPACE_REGISTRY_PORT: 8281
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
       KARAPACE_LOG_LEVEL: INFO
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       # Forwarding gate ON.
-      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: true
+      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: "true"
 
   # REST Proxy: gate ON *and* registry_user/password set — the coexistence case.
   # A forwarded Bearer must take precedence over the configured basic credentials
@@ -359,7 +359,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REST: true
+      KARAPACE_KARAPACE_REST: "true"
       KARAPACE_PORT: 8582
       KARAPACE_HOST: 0.0.0.0
       KARAPACE_ADVERTISED_HOSTNAME: karapace-rest-proxy-oidc-with-creds
@@ -370,10 +370,10 @@ services:
       KARAPACE_REGISTRY_PORT: 8281
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
       KARAPACE_LOG_LEVEL: INFO
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       # Forwarding gate ON.
-      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: true
+      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: "true"
       # Service credentials set at the same time: a forwarded Bearer must win over these.
       KARAPACE_REGISTRY_USER: admin
       KARAPACE_REGISTRY_PASSWORD: admin
@@ -401,7 +401,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REST: true
+      KARAPACE_KARAPACE_REST: "true"
       KARAPACE_PORT: 8782
       KARAPACE_HOST: 0.0.0.0
       KARAPACE_ADVERTISED_HOSTNAME: karapace-rest-proxy-oidc-basic
@@ -412,10 +412,10 @@ services:
       KARAPACE_REGISTRY_PORT: 8681
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
       KARAPACE_LOG_LEVEL: INFO
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       # Forwarding gate ON so the inbound Basic header is relayed to SR.
-      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: true
+      KARAPACE_SASL_OAUTHBEARER_AUTHENTICATION_ENABLED: "true"
       # Deliberately invalid fallback creds — a forwarded Basic header must be preferred.
       KARAPACE_REGISTRY_USER: not-a-real-user
       KARAPACE_REGISTRY_PASSWORD: not-a-real-password
@@ -441,7 +441,7 @@ services:
     volumes:
       - ./certs:/opt/karapace/certs
     environment:
-      KARAPACE_KARAPACE_REST: true
+      KARAPACE_KARAPACE_REST: "true"
       KARAPACE_PORT: 8482
       KARAPACE_HOST: 0.0.0.0
       KARAPACE_ADVERTISED_HOSTNAME: karapace-rest-proxy-no-forward
@@ -452,8 +452,8 @@ services:
       KARAPACE_REGISTRY_PORT: 8281
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
       KARAPACE_LOG_LEVEL: INFO
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       # Forwarding gate OFF (default).
 
   # Basic SR + Basic proxy + gate OFF — issue #1274 baseline.
@@ -476,7 +476,7 @@ services:
     volumes:
       - ../tests/integration/config/karapace.auth.json:/opt/karapace/karapace.auth.json:ro
     environment:
-      KARAPACE_KARAPACE_REGISTRY: true
+      KARAPACE_KARAPACE_REGISTRY: "true"
       KARAPACE_ADVERTISED_HOSTNAME: karapace-schema-registry-basic
       KARAPACE_ADVERTISED_PROTOCOL: http
       KARAPACE_BOOTSTRAP_URI: kafka:29092
@@ -485,12 +485,12 @@ services:
       KARAPACE_CLIENT_ID: karapace-schema-registry-basic
       KARAPACE_GROUP_ID: karapace-schema-registry-basic
       KARAPACE_MASTER_ELECTION_STRATEGY: highest
-      KARAPACE_MASTER_ELIGIBILITY: true
+      KARAPACE_MASTER_ELIGIBILITY: "true"
       KARAPACE_TOPIC_NAME: _schemas_basic
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_COMPATIBILITY: FULL
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       KARAPACE_REGISTRY_AUTHFILE: /opt/karapace/karapace.auth.json
 
   karapace-rest-proxy-basic:
@@ -511,7 +511,7 @@ services:
     ports:
       - 8682:8682
     environment:
-      KARAPACE_KARAPACE_REST: true
+      KARAPACE_KARAPACE_REST: "true"
       KARAPACE_PORT: 8682
       KARAPACE_HOST: 0.0.0.0
       KARAPACE_ADVERTISED_HOSTNAME: karapace-rest-proxy-basic
@@ -524,8 +524,8 @@ services:
       KARAPACE_REGISTRY_PASSWORD: admin
       KARAPACE_ADMIN_METADATA_MAX_AGE: 0
       KARAPACE_LOG_LEVEL: INFO
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       # Gate OFF: proxy keeps sending Basic to SR.
 
   karapace-rest-proxy:
@@ -545,7 +545,7 @@ services:
     ports:
       - 8082:8082
     environment:
-      KARAPACE_KARAPACE_REST: true
+      KARAPACE_KARAPACE_REST: "true"
       KARAPACE_PORT: 8082
       KARAPACE_HOST: 0.0.0.0
       KARAPACE_ADVERTISED_HOSTNAME: karapace-rest-proxy
@@ -558,11 +558,11 @@ services:
       KARAPACE_LOG_LEVEL: INFO
       KARAPACE_STATSD_HOST: statsd-exporter
       KARAPACE_STATSD_PORT: 8125
-      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: false
-      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: true
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
       # Enable rest_authorization to enforce Kafka ACLs on REST proxy requests.
       # When disabled (default), the REST proxy bypasses all Kafka ACLs.
-      # KARAPACE_REST_AUTHORIZATION: true
+      # KARAPACE_REST_AUTHORIZATION: "true"
       # KARAPACE_SASL_BOOTSTRAP_URI: kafka:29094
 
   kafka:
