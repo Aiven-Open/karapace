@@ -98,6 +98,12 @@ class TestJsonEncode:
         assert isinstance(result, str)
         assert "\n" in result
 
+    def test_encode_honors_requested_indent(self) -> None:
+        assert json_encode({"label": "café"}, indent=4) == '{\n    "label": "café"\n}'
+
+    def test_encode_honors_noncompact_output(self) -> None:
+        assert json_encode({"a": 1, "b": 2}, compact=False, sort_keys=True, binary=True) == b'{"a": 1, "b": 2}'
+
     def test_encode_binary_true_returns_bytes(self) -> None:
         result = json_encode({"a": 1}, binary=True)
         assert isinstance(result, bytes)
