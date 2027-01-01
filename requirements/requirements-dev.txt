@@ -350,7 +350,7 @@ rpds-py==2026.9.1
     #   referencing
 ruff==0.17.6
     # via karapace (/karapace/pyproject.toml)
-sentry-sdk==3.0.2
+sentry-sdk==3.1.0
     # via
     #   fastapi-cloud-cli
     #   karapace (/karapace/pyproject.toml)
