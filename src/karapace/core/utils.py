@@ -19,6 +19,7 @@ from types import MappingProxyType
 from typing import AnyStr, cast, IO, Literal, NoReturn, overload, TypeVar
 
 import importlib.util
+import json as stdlib_json
 import logging
 import signal
 import time
@@ -157,14 +158,13 @@ def json_encode(
     compact: bool | None = None,
     indent: int | None = None,
 ) -> AnyStr:
-    kwargs = {}
-    if indent is not None:
-        kwargs["indent"] = indent
-    if compact is not False and indent is None:
-        kwargs["separators"] = (",", ":")
-    if sort_keys is True:
-        kwargs["sort_keys"] = True
-    result = json.dumps(obj, default=default_json_serialization, **kwargs)
+    if indent is not None or compact is False:
+        # The fast JSON backends do not support all requested whitespace options.
+        result = stdlib_json.dumps(
+            obj, default=default_json_serialization, ensure_ascii=False, indent=indent, sort_keys=bool(sort_keys)
+        )
+    else:
+        result = json.dumps(obj, default=default_json_serialization, separators=(",", ":"), sort_keys=bool(sort_keys))
     return result.encode("utf8") if binary is True else result
 
 
