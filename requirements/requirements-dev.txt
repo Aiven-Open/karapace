@@ -68,7 +68,7 @@ configargparse==1.10.2
     # via locust
 confluent-kafka==2.16.2
     # via karapace (/karapace/pyproject.toml)
-coverage[toml]==7.18.0
+coverage[toml]==7.18.1
     # via pytest-cov
 cramjam==2.14.0
     # via python-snappy
